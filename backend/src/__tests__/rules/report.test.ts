@@ -1,0 +1,89 @@
+import { describe, it, expect } from 'vitest';
+import { actions, regimeReport, tickerReport, topUpReport, type RegimeReport, type TopUpReport } from '../../rules/report.js';
+import { parseBls, validateTickers } from '../../rules/data.js';
+import type { DayBar, RegimeRow } from '../../rules/regime.js';
+
+function days(closes: number[], startMonth = 1, year = 2025): DayBar[] {
+  return closes.map((c, i) => {
+    const m = startMonth + i;
+    const y = year + Math.floor((m - 1) / 12);
+    const mm = String(((m - 1) % 12) + 1).padStart(2, '0');
+    return { date: `${y}-${mm}-15`, open: c, high: c * 1.05, low: c * 0.95, close: c };
+  });
+}
+
+describe('regimeReport', () => {
+  it('splits the confirmed month-end from the month in progress', () => {
+    const d = days(Array.from({ length: 14 }, (_, i) => 100 + i));
+    const r = regimeReport('S&P 500', '^GSPC', d, '2026-02-20', new Map(), new Map());
+    expect(r.confirmed!.month).toBe('2026-01');
+    expect(r.provisional!.month).toBe('2026-02');
+    expect(r.history.length).toBe(14);
+  });
+  it('has no provisional row before the month\'s first session', () => {
+    const d = days(Array.from({ length: 13 }, (_, i) => 100 + i));
+    const r = regimeReport('S&P 500', '^GSPC', d, '2026-02-01', new Map(), new Map());
+    expect(r.confirmed!.month).toBe('2026-01');
+    expect(r.provisional).toBeNull();
+  });
+});
+
+describe('topUpReport', () => {
+  it('turns on at 20% below the 52-week closing high', () => {
+    expect(topUpReport('S&P 500', [100, 81]).active).toBe(false);
+    expect(topUpReport('S&P 500', [100, 80])).toEqual({ index: 'S&P 500', drawdownPct: -20, thresholdPct: 20, active: true });
+  });
+});
+
+describe('tickerReport', () => {
+  const d: DayBar[] = [...days(Array(12).fill(100)), { date: '2026-01-05', open: 100, high: 100, low: 80, close: 82 }];
+  it('flags a top-up only while the index is in a bear and the price is at or below 2X', () => {
+    expect(tickerReport('X', d, '2026-01-20', true).topUpDue).toBe(true);
+    expect(tickerReport('X', d, '2026-01-20', false).topUpDue).toBe(false);
+  });
+  it('reports the distance to the 2X line', () => {
+    const r = tickerReport('X', d, '2026-01-20', false);
+    expect(r.pctTo2x).toBeLessThan(0);
+  });
+});
+
+const row = (state: RegimeRow['state'], month = '2026-10'): RegimeRow => ({
+  month, close: 1, sma: 1, belowTrend: state !== 'NORMAL', unemployment: 4, unemploymentAvg: 4, curve: 1, invertedRecently: false, economyWeak: true, state,
+});
+const regime = (confirmed: RegimeRow['state'], provisional: RegimeRow['state'] | null): RegimeReport => ({
+  index: 'S&P 500', symbol: '^GSPC', confirmed: row(confirmed), provisional: provisional ? row(provisional, '2026-11') : null, history: [], lastInversion: null,
+});
+const noTopUp: TopUpReport = { index: 'S&P 500', drawdownPct: -5, thresholdPct: 20, active: false };
+
+describe('actions', () => {
+  it('says nothing to do when every check is quiet', () => {
+    expect(actions([regime('NORMAL', 'NORMAL')], noTopUp, [])).toEqual([expect.stringContaining('Nothing to do')]);
+  });
+  it('leads with a confirmed bear and warns ahead of a month-end', () => {
+    expect(actions([regime('BEAR', 'BEAR')], noTopUp, [])[0]).toContain('BEAR confirmed');
+    expect(actions([regime('NORMAL', 'BEAR')], noTopUp, [])[0]).toContain('would turn BEAR');
+    expect(actions([regime('NORMAL', 'WARNING')], noTopUp, [])[0]).toContain('WARNING');
+  });
+});
+
+describe('parseBls', () => {
+  it('keeps monthly values and drops the annual average', () => {
+    const rates = parseBls({ Results: { series: [{ data: [
+      { year: '2026', period: 'M10', value: '4.1' },
+      { year: '2025', period: 'M13', value: '4.0' },
+      { year: '2025', period: 'M01', value: 'x' },
+    ] }] } });
+    expect([...rates]).toEqual([['2026-10', 4.1]]);
+    expect(parseBls(null).size).toBe(0);
+  });
+});
+
+describe('validateTickers', () => {
+  it('normalises, dedupes and caps the list', () => {
+    expect(validateTickers([' spy', 'QQQ', 'spy', '^GSPC']).tickers).toEqual(['SPY', 'QQQ', '^GSPC']);
+    expect(validateTickers([]).error).toBe('add at least one ticker');
+    expect(validateTickers(['BAD TICKER']).error).toContain('invalid');
+    expect(validateTickers('SPY').error).toContain('array');
+    expect(validateTickers(Array.from({ length: 31 }, (_, i) => `T${i}`)).error).toContain('at most');
+  });
+});

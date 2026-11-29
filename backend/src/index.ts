@@ -8,6 +8,8 @@ import collectorRouter from './routes/collector.js';
 import settingsRouter from './routes/settings.js';
 import fundamentalsRouter from './routes/fundamentals.js';
 import leapsRouter from './routes/leaps.js';
+import rulesRouter from './routes/rules.js';
+import secRouter from './routes/sec.js';
 import { startCollector } from './collector/index.js';
 import { requireOriginAuth } from './lib/originAuth.js';
 
@@ -34,6 +36,8 @@ app.use('/api', collectorRouter);
 app.use('/api', settingsRouter);
 app.use('/api', fundamentalsRouter);
 app.use('/api', leapsRouter);
+app.use('/api', rulesRouter);
+app.use('/api', secRouter);
 app.get('/health', (_req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
 
 app.listen(PORT, () => {

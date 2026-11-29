@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtMargin, fmtMoney, fmtRatioPct, growingFcf, sortFcf, sortLeverage } from '../../lib/fundamentals';
+import { fmtMargin, fmtMoney, fmtMoneyOrDash, fmtMultiple, fmtRatioPct, growingFcf, sortFcf, sortLeverage } from '../../lib/fundamentals';
 import type { FcfRow, LeverageRow } from '../../types/market';
 
 const row = (ticker: string, extra: Partial<LeverageRow> = {}): LeverageRow => ({
@@ -103,5 +103,18 @@ describe('growingFcf', () => {
     const rows = [fcfRow('A', { streak: 3 }), fcfRow('B', { streak: 1 }), fcfRow('C', { growing: false, streak: 0 })];
     expect(growingFcf(rows).map(r => r.ticker)).toEqual(['A', 'B']);
     expect(growingFcf(rows, 2).map(r => r.ticker)).toEqual(['A']);
+  });
+});
+
+describe('fmtMultiple / fmtMoneyOrDash', () => {
+  it('shows positive multiples only', () => {
+    expect(fmtMultiple(25.73)).toBe('25.7x');
+    expect(fmtMultiple(0)).toBe('-');
+    expect(fmtMultiple(-4)).toBe('-');
+    expect(fmtMultiple(null)).toBe('-');
+  });
+  it('formats money or a dash', () => {
+    expect(fmtMoneyOrDash(3.67e12)).toBe('$3.67T');
+    expect(fmtMoneyOrDash(null)).toBe('-');
   });
 });

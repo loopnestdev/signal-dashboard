@@ -12,13 +12,14 @@ import { TerminalAnalysis } from './components/TerminalAnalysis';
 import { AdminPanel } from './components/AdminPanel';
 import { StockPanel } from './components/StockPanel';
 import type { StockTab } from './components/StockPanel';
-import { FundamentalsPanel } from './components/FundamentalsPanel';
+import { SecFundamentalsPanel } from './components/SecFundamentalsPanel';
 import { MoatPanel } from './components/MoatPanel';
 import { PlaybookView } from './components/PlaybookView';
 import { DataCollectionView } from './components/DataCollectionView';
 import { SettingsView } from './components/SettingsView';
 import { FundamentalsView } from './components/FundamentalsView';
 import { LeapsView } from './components/LeapsView';
+import { RulesView } from './components/RulesView';
 import { SectorSkeleton } from './components/Skeleton';
 import { Sidebar } from './components/layout/Sidebar';
 import type { View } from './components/layout/Sidebar';
@@ -40,11 +41,13 @@ export default function App() {
   } = useWatchlist(user);
   const [sectorTimeframe, setSectorTimeframe] = useState<SectorTimeframe>('5d');
   const { dark, toggle: toggleTheme } = useTheme();
-  const [activeView, setActiveView] = useState<View>('dashboard');
+  const [activeView, setActiveView] = useState<View>('rules');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StockTab>('technical');
 
   useEffect(() => { setActiveTab('technical'); }, [activeTicker]);
+
+  const analyze = (ticker: string) => { loadStock(ticker); setActiveView('dashboard'); };
 
   // Moat research for active ticker
   const { data: moatData, loading: moatLoading } = useMoatData(activeTicker);
@@ -78,7 +81,7 @@ export default function App() {
         onCreateGroup={createGroup}
         onRenameGroup={renameGroup}
         onDeleteGroup={deleteGroup}
-        onAnalyze={loadStock}
+        onAnalyze={analyze}
         dark={dark}
         onToggleTheme={toggleTheme}
         userEmail={userProfile.email}
@@ -94,7 +97,7 @@ export default function App() {
       <div className="app-main">
         {/* Top nav */}
         <Topnav
-          onAnalyze={loadStock}
+          onAnalyze={analyze}
           tickers={data?.ticker ?? []}
           dark={dark}
           onToggleTheme={toggleTheme}
@@ -230,7 +233,7 @@ export default function App() {
                   />
 
                   {activeTab === 'fundamentals' && (
-                    <FundamentalsPanel data={stockData?.fundamentals ?? null} />
+                    <SecFundamentalsPanel ticker={activeTicker} />
                   )}
 
                   {activeTab === 'moat' && (
@@ -306,12 +309,16 @@ export default function App() {
                 ) : null
               )}
 
+              {activeView === 'rules' && (
+                <RulesView canEdit={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
+              )}
+
               {activeView === 'fundamentals' && (
-                <FundamentalsView canSync={!supabaseEnabled || isAdmin} onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
+                <FundamentalsView canSync={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
               )}
 
               {activeView === 'leaps' && (
-                <LeapsView canRun={!supabaseEnabled || isAdmin} onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
+                <LeapsView canRun={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
               )}
 
               {/* Playbook view */}

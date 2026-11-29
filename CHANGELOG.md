@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.15.0] - 2026-11-29
+
+### Added - Rules page (new home)
+
+- **Rules** is the first menu item and the page the app opens on. It runs your trading-scripts indicators on free data:
+  - Bear Market Radar for the S&P 500 and Nasdaq 100: state at the last month-end, what this month would be if it closed today, close vs 10-month average, unemployment vs its 12-month average, 10y-3m curve and last inversion, last 24 months.
+  - Bear-market top-up: S&P 500 drawdown from its 52-week high against the 20% trigger.
+  - DCA Zones per ticker: verdict (1X-4X, trims), this month's 2X / 3X / 4X and trim lines, distance to 2X, top-up due. Admins edit the ticker list on the page (stored in `signal.app_settings`, key `rules`; default SPY, QQQ).
+  - A plain list of what the rules say to do now.
+- Data: Yahoo daily bars and the BLS unemployment rate (no key, cached 12 hours). The Zweig breadth-thrust buy-back and which DCA tiers you already bought stay in TradingView.
+- API: `GET /api/rules`, `PUT /api/rules/tickers` (admin).
+
+### Changed
+
+- **Dashboard Fundamentals tab** now comes from SEC filings instead of Signa: market cap, P/E, price / sales and FCF yield (TTM), year-on-year growth, TTM margins, cash and the last 8 quarters. Companies in the stored SEC set read `sec_quarters`; any other US filer is fetched from SEC on demand. 20-F / 40-F filers (most ADRs, e.g. TSM, NBIS) are not covered and the tab says so. API: `GET /api/sec/:ticker`. `/api/stock/:symbol` no longer calls Signa's fundamentals endpoint.
+- **Playbook** rewritten around your own rules: monthly routine, Bear Market Radar, DCA Zones and the top-up with their backtest results, what was tested and dropped, and Australian tax notes.
+- Searching a ticker (top bar or watchlist) always opens the Dashboard, from any page.
+
+---
+
 ## [1.14.0] - 2026-11-29
 
 ### Changed - The collector runs without Signa

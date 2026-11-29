@@ -1,5 +1,7 @@
 import type { MarketResponse, CollectorStatus, SettingsResponse, TradingSettings, LeverageResponse, FundamentalsSync } from '../types/market';
 import type { LeapsJob, LeapsResponse, LeapsRunDetail, LeapsRunsResponse } from '../types/leaps';
+import type { RulesResponse } from '../types/rules';
+import type { SecResponse } from '../types/sec';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -89,4 +91,27 @@ export async function startLeapsBacktest(req: { from: string; to: string }, acce
   const body = await res.json().catch(() => ({})) as { error?: string; job?: LeapsJob };
   if (!res.ok) throw new Error(body.error ?? `API ${res.status}`);
   return body.job!;
+}
+
+export async function fetchRules(): Promise<RulesResponse> {
+  const res = await fetch(`${BASE}/api/rules`);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
+  return res.json() as Promise<RulesResponse>;
+}
+
+export async function saveRuleTickers(tickers: string[], accessToken: string | null): Promise<RulesResponse> {
+  const res = await fetch(`${BASE}/api/rules/tickers`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(accessToken) },
+    body: JSON.stringify({ tickers }),
+  });
+  const body = await res.json().catch(() => ({})) as { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `API ${res.status}`);
+  return body as unknown as RulesResponse;
+}
+
+export async function fetchSecSnapshot(ticker: string): Promise<SecResponse> {
+  const res = await fetch(`${BASE}/api/sec/${encodeURIComponent(ticker)}`);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
+  return res.json() as Promise<SecResponse>;
 }

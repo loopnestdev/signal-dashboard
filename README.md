@@ -46,12 +46,14 @@ Auto-refreshes every 45 seconds. No brokerage account or paid data subscription 
 
 | Feature | Detail |
 | --- | --- |
+| Rules (home page) | Your own rules on free data: Bear Market Radar for the S&P 500 and Nasdaq 100 (10-month average + unemployment / 10y-3m curve, confirmed state at the last month-end and what this month would be if it closed today, last 24 months), the bear-market top-up check (S&P 500 20%+ below its 52-week high), DCA Zones 1X-4X verdict and this month's 2X / 3X / 4X and trim lines for an editable ticker list, and a plain to-do list. Ports of the trading-scripts Pine indicators; the Zweig thrust buy-back stays in TradingView |
+| Playbook | Monthly routine, each rule with its backtest results, what was tested and dropped (Signa, whale flow, LEAPS stock books, chart indicators, paid calls), Australian tax notes |
 | Light / Dark mode | Header toggle persists preference to localStorage; zero-flicker init via inline script |
 | Invite-only access | When Supabase is configured, users must sign in with Google and be approved by an admin before gaining access |
 | Admin approval panel | Admin sees pending access requests in-app and approves with one click; new users see "Access Pending" until approved |
 | Google Sign-In | Supabase Google OAuth - watchlist syncs across devices when signed in; localStorage fallback when unconfigured |
 | Stock watchlist - named groups | Create named watchlist groups; syncs to Supabase when signed in, localStorage otherwise |
-| Fundamentals panel | Valuation, Growth, Profitability, Financial Health, Ownership & Analyst - always rendered, empty state when unavailable |
+| Fundamentals tab (Dashboard) | From SEC 10-Q / 10-K data: market cap, P/E, price / sales and FCF yield (TTM), revenue / operating / net income growth vs a year ago, TTM margins, cash, last 8 quarters. Stored `sec_quarters` when the ticker is in the SEC set, otherwise SEC companyfacts fetched on demand; 20-F / 40-F filers (most ADRs) are not covered |
 | Fibonacci levels | 9 auto-computed retracement + extension levels from 52-week high/low |
 | Moving averages - heat bars | EMA5, EMA21, EMA55, SMA200; centered heat bar (green right if above, red left if below) |
 | Sector heatmap - accordion | 14 sectors incl. Aerospace & Defense; click ▸ to expand sub-sectors (SMH, IGV, AI Power, AI Memory, AI Photonics, XBI, TAN, Gold, Silver, Crude Oil, Space, and more) |
@@ -121,8 +123,9 @@ signal-dashboard/
 |   |   |   +-- AdminPanel.tsx         # Admin: pending access requests + approve button
 |   |   |   +-- AlertBanner.tsx        # FOMC / VIX spike alerts
 |   |   |   +-- AuthButton.tsx         # Google sign-in / sign-out pill + pending badge
-|   |   |   +-- FundamentalsPanel.tsx  # Valuation/growth/margins section
 |   |   |   +-- FundamentalsView.tsx   # SEC operating leverage + free cash flow tabs for moat-finder tickers
+|   |   |   +-- RulesView.tsx          # Rules home page: regime, top-up, DCA lines, to-do list
+|   |   |   +-- SecFundamentalsPanel.tsx # Dashboard Fundamentals tab from SEC filings
 |   |   |   +-- SectorHeatmap.tsx      # Sectors + accordion sub-sectors
 |   |   |   +-- Skeleton.tsx           # Loading shimmer skeletons
 |   |   |   +-- StockPanel.tsx         # Full stock analysis panel
@@ -154,6 +157,9 @@ signal-dashboard/
 |   |   +-- routes/
 |   |   |   +-- market.ts              # GET /api/market-data, POST /api/refresh
 |   |   |   +-- stock.ts               # GET /api/stock/:symbol
+|   |   |   +-- rules.ts               # GET /api/rules, PUT /api/rules/tickers (admin)
+|   |   |   +-- sec.ts                 # GET /api/sec/:ticker
+|   |   +-- rules/                     # Bear Market Radar, DCA Zones, top-up (pure) + free data loaders
 |   |   +-- services/
 |   |   |   +-- ai.ts                  # Signa --> Gemini --> template priority chain
 |   |   |   +-- marketData.ts          # Parallel data fetch orchestration
@@ -221,7 +227,7 @@ The frontend proxies `/api/*` to `:3001` via Vite's dev proxy - no CORS config n
 | --- | --- | --- | --- |
 | `PORT` | No | `3001` | Backend HTTP port |
 | `FRONTEND_URL` | No | `http://localhost:5173` | CORS allowed origin |
-| `SIGNA_API_KEY` | No | - | Signa.ai API key - enables the Dashboard Fundamentals tab, Signa market analysis and the Signa collector jobs (signals, scan, dark pool, flow, GEX, flow scanner). Without it the collector still runs SEC fundamentals and the earnings calendar |
+| `SIGNA_API_KEY` | No | - | Signa.ai API key - enables Signa market analysis, the Dashboard header's Signa direction and the Signa collector jobs (signals, scan, dark pool, flow, GEX, flow scanner). Without it the collector still runs SEC fundamentals and the earnings calendar |
 | `GEMINI_API_KEY` | No | - | Google AI Studio key - used as AI analysis fallback when `SIGNA_API_KEY` is absent |
 | `ANTHROPIC_API_KEY` | No | - | Anthropic key - enables Claude as the AI provider (chosen in the app's Settings page) |
 | `AI_PROVIDER` | No | - | Set to `none` to always use template analysis, whatever Settings says |
@@ -645,10 +651,10 @@ Cloudflare Pages is automatically behind Cloudflare's WAF. For additional protec
 The project includes a Vitest test suite covering all business-critical logic. Run tests before pushing changes.
 
 ```bash
-# Run all backend tests (489 tests)
+# Run all backend tests (525 tests)
 cd backend && npm test
 
-# Run all frontend tests (96 tests)
+# Run all frontend tests (103 tests)
 cd frontend && npm test
 
 # Watch mode during development
@@ -709,6 +715,18 @@ Returns stock analysis for a symbol. Includes technical score, sector ETF score,
 ### `GET /api/collector/status`
 
 Data collector health for the Data Collection view: whether recording is enabled on this server, tracked symbols, Signa calls used today vs `SIGNA_DAILY_LIMIT`, each job's ET schedule, state (`scheduled`, `paused`, or `needs-signa` when no Signa key is set) and last run, stored row counts per table, rows collected per trading day, and recent failed/partial runs. Cached 60 seconds. Returns 503 when `SUPABASE_SERVICE_ROLE_KEY` is unset or the migration has not been run.
+
+### `GET /api/rules`
+
+The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last month-end, `provisional` row for the current month as if it closed today, last 24 months of `history`, `lastInversion`), `topUp` (S&P 500 drawdown from its 52-week closing high vs the 20% trigger), `tickers` (DCA Zones per ticker: price, score, tier, verdict label, 2X / 3X / 4X / trim lines, Buy Zone / Smart Money prices, distance to 2X, `topUpDue`), `tickerList`, `actions` (plain to-do sentences) and data `notes`. Data: Yahoo daily bars (`^GSPC`, `^NDX`, `^TNX`, `^IRX`, tickers) and the BLS unemployment rate (v1 API, no key, cached 12 hours). Cached 30 minutes.
+
+### `PUT /api/rules/tickers` (admin)
+
+`{ tickers: string[] }` (1-30 symbols) - saves the DCA ticker list in `signal.app_settings` (key `rules`, default SPY, QQQ) and returns the rebuilt Rules payload.
+
+### `GET /api/sec/:ticker`
+
+Dashboard Fundamentals tab: `{ ticker, name, source: 'stored' | 'live' | null, reason, snapshot }`. `snapshot` has TTM revenue / operating income / net income / FCF, margins, year-on-year growth of the latest quarter, cash, share count, market cap (newest filed shares x latest Yahoo price, split-adjusted), P/E, price / sales, FCF yield and the last 8 quarters. Reads `sec_quarters` first; other US filers are fetched from SEC companyfacts when `SEC_USER_AGENT` is set. Cached 6 hours per ticker.
 
 ### `GET /api/fundamentals/leverage`
 

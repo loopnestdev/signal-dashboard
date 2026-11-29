@@ -48,3 +48,8 @@ export const sortFcf = (rows: FcfRow[], key: FcfSortKey, asc = false): FcfRow[] 
 
 // Growing = latest quarter's FCF above the quarter before; `minStreak` asks for that many rising quarters in a row.
 export const growingFcf = (rows: FcfRow[], minStreak = 1): FcfRow[] => rows.filter(r => r.growing && r.streak >= minStreak);
+
+// 25.7x; '-' when missing or not meaningful (zero or negative earnings give no P/E).
+export const fmtMultiple = (n: number | null): string => (n == null || !Number.isFinite(n) || n <= 0 ? '-' : `${n.toFixed(1)}x`);
+
+export const fmtMoneyOrDash = (n: number | null): string => (n == null ? '-' : fmtMoney(n));

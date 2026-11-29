@@ -8,7 +8,6 @@ import {
   getSignaThesis,
   getSignaNews,
   getSignaCongress,
-  getFundamentals,
   type SignaData,
 } from '../lib/signaClient.js';
 import {
@@ -41,7 +40,7 @@ router.get('/stock/:ticker', async (req, res) => {
   const symbol = ticker.toUpperCase();
 
   try {
-    const [stockData, profile, signaData, signaWeekly, signaAnalysis, signaThesis, signaNews, signaCongress, fundamentalsData] = await Promise.all([
+    const [stockData, profile, signaData, signaWeekly, signaAnalysis, signaThesis, signaNews, signaCongress] = await Promise.all([
       getHistoryAndQuote(symbol, '1y'),
       getStockProfile(symbol),
       getSignaSignal(symbol),
@@ -50,7 +49,6 @@ router.get('/stock/:ticker', async (req, res) => {
       getSignaThesis(symbol),
       getSignaNews(symbol),
       getSignaCongress(symbol),
-      getFundamentals(symbol),
     ]);
 
     const cachedMarket = getFromCache<CachedMarket>(MARKET_CACHE_KEY);
@@ -130,7 +128,6 @@ router.get('/stock/:ticker', async (req, res) => {
       signa: enrichedSigna,
       fibonacci,
       movingAverages,
-      fundamentals: fundamentalsData,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

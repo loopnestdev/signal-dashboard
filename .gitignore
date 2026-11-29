@@ -40,3 +40,5 @@ logs/
 .idea/
 *.swp
 *.swo
+# Local exports of Supabase tables (large, not for git)
+archive/

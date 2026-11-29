@@ -128,37 +128,6 @@ export interface MovingAverages {
 
 
 // ── Fundamentals ──────────────────────────────────────────────────────────────
-export interface FundamentalsData {
-  ticker: string;
-  marketCap: number | null;
-  peRatio: number | null;
-  forwardPE: number | null;
-  pegRatio: number | null;
-  priceToBook: number | null;
-  priceToSales: number | null;
-  evToEbitda: number | null;
-  revenueGrowthYoy: number | null;
-  earningsGrowthYoy: number | null;
-  grossMargin: number | null;
-  operatingMargin: number | null;
-  netMargin: number | null;
-  returnOnEquity: number | null;
-  returnOnAssets: number | null;
-  debtToEquity: number | null;
-  currentRatio: number | null;
-  freeCashFlowYield: number | null;
-  dividendYield: number | null;
-  eps: number | null;
-  epsNextYear: number | null;
-  analystRating: string | null;
-  priceTarget: number | null;
-  priceTargetHigh: number | null;
-  priceTargetLow: number | null;
-  insiderOwnership: number | null;
-  institutionalOwnership: number | null;
-  shortFloat: number | null;
-}
-
 // ── Unusual / curated options flow ───────────────────────────────────────────
 export type FlowDirection = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
 
@@ -242,6 +211,5 @@ export interface StockResponse {
   signa: SignaData | null;
   fibonacci: FibLevel[] | null;
   movingAverages: MovingAverages | null;
-  fundamentals: FundamentalsData | null;
   timestamp: string;
 }
