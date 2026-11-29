@@ -127,6 +127,7 @@ const SECTIONS = [
         <SRow label="SIGNA SCAN LISTS" value="Bullish list beat SPY (+3.6% at 20 sessions), but a free 'lowest-volatility 100' screen did as well (+4.0%)" />
         <SRow label="LEAPS STOCK BOOKS" value="10 years: L1 12.8%, L2 13.1%, L3 3.9% a year vs SPY 15.3%; 432 variants overfit. Only always-on index LEAPS (IS / IQ) kept a small edge" />
         <SRow label="CHART INDICATORS" value="LT Trendline: drawdown filter only. Stoch RSI, BBWP, McClellan, NYSE A/D line, candle patterns, VIX term: no reliable edge" />
+        <SRow label="WEINSTEIN STAGES" value="Stage 4 exit: S&P 500 11.4% vs Bear Radar 12.9% a year, 4x the sells. Waiting out Stage 4 before a DCA fill paid ~7% more, same end wealth. Kept as an info row on Rules" />
         <SRow label="PAID CALLS ON X" value="16 'long term' picks (Jun-Nov 2026): -14.4% on average vs QQQ -8.6% over the same dates; 7 of 16 beat it" />
         <Note>Before paying for any new signal, test it against a free replica (index, low-volatility screen, trend filter) over the same dates.</Note>
       </div>

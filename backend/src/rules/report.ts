@@ -2,6 +2,7 @@
 
 import { bearRadar, drawdownFromHigh, lastInversion, toMonths, type DayBar, type RegimeRow } from './regime.js';
 import { DCA, dcaVerdict, splitMonths, type DcaResult } from './dca.js';
+import { stageReport, type StageReport } from './stage.js';
 
 export const SELL_PCT = 75;
 
@@ -12,6 +13,7 @@ export interface RegimeReport {
   provisional: RegimeRow | null;  // the current month as if it closed today (null before its first session)
   history: RegimeRow[];           // last 24 months, oldest first
   lastInversion: string | null;
+  stage: StageReport;             // Weinstein weekly stage, info only (not part of the rule or the to-do list)
 }
 
 export function regimeReport(index: string, symbol: string, days: DayBar[], today: string, unemployment: Map<string, number>, curve: Map<string, number>): RegimeReport {
@@ -26,6 +28,7 @@ export function regimeReport(index: string, symbol: string, days: DayBar[], toda
     provisional: inProgress ? rows.at(-1)! : null,
     history: rows.slice(-24),
     lastInversion: lastInversion(curve),
+    stage: stageReport(days, today),
   };
 }
 
@@ -50,6 +53,7 @@ export interface TickerReport extends DcaResult {
   symbol: string;
   pctTo2x: number | null;  // how far the price is above (+) or below (-) the 2X line, %
   topUpDue: boolean;
+  stage: StageReport;      // Weinstein weekly stage, info only (waiting out Stage 4 did not improve DCA fills in the 2026-11-29 study)
 }
 
 export function tickerReport(symbol: string, days: DayBar[], today: string, topUpActive: boolean): TickerReport {
@@ -61,6 +65,7 @@ export function tickerReport(symbol: string, days: DayBar[], today: string, topU
     ...r,
     pctTo2x: x2 ? Math.round((r.price / x2 - 1) * 1000) / 10 : null,
     topUpDue: topUpActive && x2 != null && r.price <= x2,
+    stage: stageReport(days, today),
   };
 }
 

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.16.0] - 2026-11-29
+
+### Added
+
+- **Rules page: Weinstein weekly stage** on each Bear Market Radar card (S&P 500, Nasdaq 100): Stage 1 basing / 2 advancing / 3 topping / 4 declining from the 30-week average of weekly closes, how many weeks it has held, this week's stage when it differs, and close vs the 30-week average with its 5-week slope. Info only: it is not part of the rule or the to-do list, because a 2026-11-29 study (trading-scripts `backtest/weinstein.mjs`) found Stage 4 exits trailed Bear Market Radar and waiting out Stage 4 did not improve DCA Zones fills. API: `regimes[].stage` in `GET /api/rules`.
+- **Rules page: Stage column in the DCA Zones table** - the same weekly stage for every ticker, with weeks in the stage; hover for close vs the 30-week average, slope and this week's stage. Info only: Stage 4 fills did as well as the rest over 24 months in the study, so the limit lines stand whatever the stage. API: `tickers[].stage`.
+- Playbook "Tested and dropped" lists the Weinstein result.
+
+---
+
 ## [1.15.0] - 2026-11-29
 
 ### Added - Rules page (new home)

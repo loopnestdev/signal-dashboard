@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { C } from '../lib/colors';
 import { fetchRules, saveRuleTickers } from '../lib/api';
-import { fmtMonth, fmtPrice, fmtSignedPct, parseTickerInput, regimeTone, tierTone, type Tone } from '../lib/rules';
+import { fmtDay, fmtMonth, fmtPrice, fmtSignedPct, fmtStage, parseTickerInput, regimeTone, stageTone, tierTone, type Tone } from '../lib/rules';
 import { supabase } from '../lib/supabase';
-import type { RegimeReport, RegimeRow, RulesResponse } from '../types/rules';
+import type { RegimeReport, RegimeRow, RulesResponse, StageReport } from '../types/rules';
 import { InfoTip } from './InfoTip';
 
 const label = { fontSize: '11px', letterSpacing: '0.08em', fontWeight: 600, color: C.inkMute, textTransform: 'uppercase' as const };
@@ -42,6 +42,43 @@ function trendText(r: RegimeRow | null) {
   return `${r.close.toLocaleString(undefined, { maximumFractionDigits: 0 })} vs ${r.sma.toLocaleString(undefined, { maximumFractionDigits: 0 })} (${fmtSignedPct((r.close / r.sma - 1) * 100)})`;
 }
 
+const STAGE_TIP = 'Weinstein weekly stage, info only: 30-week average of weekly closes. Stage 2 = close above a rising average, Stage 4 = below a falling one; a flat average reads Stage 1 after a decline (base) and Stage 3 after an advance (top). Not part of the rule: as a sell signal it trailed Bear Market Radar (more trades, later exits; study 2026-11-29). Stage 4 weeks have had twice the usual chance of a further 15%+ drop within a year.';
+
+function StageLines({ s }: { s: StageReport }) {
+  const c = s.confirmed;
+  const p = s.provisional;
+  return (
+    <>
+      <Line
+        name="Weinstein stage (weekly)"
+        tip={STAGE_TIP}
+        value={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <Badge text={fmtStage(c?.stage)} tone={stageTone(c?.stage)} />
+            {c?.stage != null && <span style={{ color: C.inkMute }}>since {fmtDay(s.since)} ({s.weeks} wk)</span>}
+            {p?.stage != null && p.stage !== c?.stage && <span style={{ color: C.inkMute }}>this week: Stage {p.stage}</span>}
+          </span>
+        }
+      />
+      <Line
+        name="Close vs 30-week average"
+        value={c?.ma != null ? `${c.close.toLocaleString(undefined, { maximumFractionDigits: 0 })} vs ${c.ma.toLocaleString(undefined, { maximumFractionDigits: 0 })} (${fmtSignedPct((c.close / c.ma - 1) * 100)}), slope ${fmtSignedPct(c.slopePct, 2)} / 5 wk` : '-'}
+        tip={c ? `Week ending ${fmtDay(c.lastDate)}. Slope inside ±0.5% over 5 weeks counts as flat.` : undefined}
+      />
+    </>
+  );
+}
+
+const TICKER_STAGE_TIP = 'Weinstein weekly stage of the ticker, info only (30-week average of weekly closes). In the 2026-11-29 study, DCA fills made in Stage 4 did as well as the rest over 24 months, and waiting for the stock to leave Stage 4 cost about 7% a fill, so the limit lines stand whatever the stage.';
+
+function stageTitle(s: StageReport | undefined): string | undefined {
+  const c = s?.confirmed;
+  if (!s || c?.ma == null) return undefined;
+  const parts = [`Week ending ${fmtDay(c.lastDate)}`, `close ${fmtPrice(c.close)} vs 30-week average ${fmtPrice(c.ma)} (${fmtSignedPct((c.close / c.ma - 1) * 100)})`, `slope ${fmtSignedPct(c.slopePct, 2)} / 5 wk`];
+  if (s.provisional?.stage != null && s.provisional.stage !== c.stage) parts.push(`this week so far: Stage ${s.provisional.stage}`);
+  return parts.join(' · ');
+}
+
 function RegimeCard({ r }: { r: RegimeReport }) {
   const live = r.provisional ?? r.confirmed;
   return (
@@ -70,6 +107,7 @@ function RegimeCard({ r }: { r: RegimeReport }) {
       <Line name="10y - 3m curve" value={live?.curve != null ? `${live.curve.toFixed(2)} pts` : '-'} />
       <Line name="Last inverted" value={r.lastInversion ? `${fmtMonth(r.lastInversion)}${live?.invertedRecently ? ' (within 24 months)' : ''}` : 'none in data'} />
       <Line name="Economy weak" value={live ? (live.economyWeak ? 'yes' : 'no') : '-'} />
+      {r.stage && <StageLines s={r.stage} />}
       <div style={{ display: 'flex', gap: 3, marginTop: 12, flexWrap: 'wrap' }} aria-label="Last 24 months">
         {r.history.map(h => {
           const tone = regimeTone(h.state);
@@ -203,12 +241,13 @@ export function RulesView({ canEdit, onAnalyze }: { canEdit: boolean; onAnalyze:
               </div>
             )}
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
                 <thead>
                   <tr>
                     <th style={head}>Ticker</th>
                     <th style={{ ...head, textAlign: 'right' }}>Price</th>
                     <th style={head}>Verdict</th>
+                    <th style={head}>Stage<InfoTip tip={TICKER_STAGE_TIP} /></th>
                     <th style={{ ...head, textAlign: 'right' }}>2X</th>
                     <th style={{ ...head, textAlign: 'right' }}>3X</th>
                     <th style={{ ...head, textAlign: 'right' }}>4X</th>
@@ -228,6 +267,10 @@ export function RulesView({ canEdit, onAnalyze }: { canEdit: boolean; onAnalyze:
                       </td>
                       <td className="tnum" style={{ ...cell, textAlign: 'right', color: C.ink }}>{fmtPrice(t.price)}</td>
                       <td style={cell} title={t.score != null ? `Score ${t.score.toFixed(2)}` : undefined}><Badge text={t.label} tone={tierTone(t.tier)} /></td>
+                      <td style={cell} title={stageTitle(t.stage)}>
+                        <Badge text={fmtStage(t.stage?.confirmed?.stage)} tone={stageTone(t.stage?.confirmed?.stage)} />
+                        {t.stage?.confirmed?.stage != null && <span className="tnum" style={{ marginLeft: 6, fontSize: '11px', color: C.inkMute }}>{t.stage.weeks} wk</span>}
+                      </td>
                       <td className="tnum" style={{ ...cell, textAlign: 'right' }}>{fmtPrice(t.lines?.x2)}</td>
                       <td className="tnum" style={{ ...cell, textAlign: 'right' }}>{fmtPrice(t.lines?.x3)}</td>
                       <td className="tnum" style={{ ...cell, textAlign: 'right' }}>{fmtPrice(t.lines?.x4)}</td>

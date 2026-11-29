@@ -46,7 +46,7 @@ Auto-refreshes every 45 seconds. No brokerage account or paid data subscription 
 
 | Feature | Detail |
 | --- | --- |
-| Rules (home page) | Your own rules on free data: Bear Market Radar for the S&P 500 and Nasdaq 100 (10-month average + unemployment / 10y-3m curve, confirmed state at the last month-end and what this month would be if it closed today, last 24 months), the bear-market top-up check (S&P 500 20%+ below its 52-week high), DCA Zones 1X-4X verdict and this month's 2X / 3X / 4X and trim lines for an editable ticker list, and a plain to-do list. Ports of the trading-scripts Pine indicators; the Zweig thrust buy-back stays in TradingView |
+| Rules (home page) | Your own rules on free data: Bear Market Radar for the S&P 500 and Nasdaq 100 (10-month average + unemployment / 10y-3m curve, confirmed state at the last month-end and what this month would be if it closed today, last 24 months, plus the Weinstein weekly stage as an info row), the bear-market top-up check (S&P 500 20%+ below its 52-week high), DCA Zones 1X-4X verdict and this month's 2X / 3X / 4X and trim lines for an editable ticker list with each ticker's Weinstein weekly stage, and a plain to-do list. Ports of the trading-scripts Pine indicators; the Zweig thrust buy-back stays in TradingView |
 | Playbook | Monthly routine, each rule with its backtest results, what was tested and dropped (Signa, whale flow, LEAPS stock books, chart indicators, paid calls), Australian tax notes |
 | Light / Dark mode | Header toggle persists preference to localStorage; zero-flicker init via inline script |
 | Invite-only access | When Supabase is configured, users must sign in with Google and be approved by an admin before gaining access |
@@ -718,7 +718,7 @@ Data collector health for the Data Collection view: whether recording is enabled
 
 ### `GET /api/rules`
 
-The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last month-end, `provisional` row for the current month as if it closed today, last 24 months of `history`, `lastInversion`), `topUp` (S&P 500 drawdown from its 52-week closing high vs the 20% trigger), `tickers` (DCA Zones per ticker: price, score, tier, verdict label, 2X / 3X / 4X / trim lines, Buy Zone / Smart Money prices, distance to 2X, `topUpDue`), `tickerList`, `actions` (plain to-do sentences) and data `notes`. Data: Yahoo daily bars (`^GSPC`, `^NDX`, `^TNX`, `^IRX`, tickers) and the BLS unemployment rate (v1 API, no key, cached 12 hours). Cached 30 minutes.
+The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last month-end, `provisional` row for the current month as if it closed today, last 24 months of `history`, `lastInversion`, `stage`: Weinstein weekly stage from the 30-week average - `confirmed` last completed week and `provisional` this week with close, average, 5-week slope % and stage 1-4, plus `since` / `weeks` of the current run; info only), `topUp` (S&P 500 drawdown from its 52-week closing high vs the 20% trigger), `tickers` (DCA Zones per ticker: price, score, tier, verdict label, 2X / 3X / 4X / trim lines, Buy Zone / Smart Money prices, distance to 2X, `topUpDue`, `stage`: the same Weinstein weekly stage report as the indices), `tickerList`, `actions` (plain to-do sentences) and data `notes`. Data: Yahoo daily bars (`^GSPC`, `^NDX`, `^TNX`, `^IRX`, tickers) and the BLS unemployment rate (v1 API, no key, cached 12 hours). Cached 30 minutes.
 
 ### `PUT /api/rules/tickers` (admin)
 

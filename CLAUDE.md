@@ -69,7 +69,7 @@ signal-dashboard/
 |   |   |   +-- priceLevels.ts         # validatePriceLevels() - stop/target directional validation (no UI user since SignaCard was removed)
 |   |   |   +-- risk.ts                # riskPerTrade() mirror (Settings preview removed in 1.14.0; kept with its tests)
 |   |   |   +-- fundamentals.ts        # fmtMoney/fmtRatioPct/fmtMargin/fmtMultiple/fmtMoneyOrDash, sortLeverage() / sortFcf() / growingFcf() for the two tables
-|   |   |   +-- rules.ts               # regimeTone/tierTone, fmtPrice/fmtSignedPct/fmtMonth, parseTickerInput for the Rules page
+|   |   |   +-- rules.ts               # regimeTone/tierTone/stageTone, fmtPrice/fmtSignedPct/fmtMonth/fmtDay/fmtStage, parseTickerInput for the Rules page
 |   |   |   +-- leaps.ts               # pctTo/fmtLevel, fmtCap, sortScreen, positionReturnPct, positionStatus, mergeNamedCurves, buyAndHoldRows, indexAction
 |   |   |   +-- performance.ts         # mergeCurves(), describeLegs(), $/% formatters (LeapsView uses the formatters)
 |   |   |   +-- stockApi.ts            # Stock-specific API client
@@ -77,7 +77,7 @@ signal-dashboard/
 |   |   +-- types/
 |   |       +-- market.ts              # MarketResponse, SectorData, etc.
 |   |       +-- stock.ts               # StockResponse, SignaData, FibLevel, etc.
-|   |       +-- rules.ts               # RulesResponse, RegimeReport, TickerReport
+|   |       +-- rules.ts               # RulesResponse, RegimeReport, StageReport, TickerReport
 |   |       +-- sec.ts                 # SecResponse, SecSnapshot
 |   |       +-- leaps.ts               # LeapsResponse, LeapsScreenRow, LeapsPosition, LeapsRunRow, PriceLevels, etc.
 |   +-- index.html
@@ -134,6 +134,7 @@ signal-dashboard/
 |   |   +-- rules/                     # Rules page (ports of trading-scripts Pine indicators); all but data.ts are pure
 |   |   |   +-- regime.ts              # toMonths, monthlyAverage, bearRadar (Bear Market Radar v0.8.2 without the Zweig thrust), lastInversion, drawdownFromHigh
 |   |   |   +-- dca.ts                 # DCA Zones v0.3.6 'Deeper of both': tierOf, fibTier, verdictOf, dcaVerdict (score, tier, 2X/3X/4X/trim lines, zones), splitMonths
+|   |   |   +-- stage.ts               # Weinstein weekly stage (info only): toWeeks, weinsteinStages (30-week SMA, 5-week slope, +/-0.5% flat band), stageReport (confirmed week vs this week, run length)
 |   |   |   +-- report.ts              # regimeReport (confirmed vs provisional month), topUpReport, tickerReport, actions (to-do sentences); SELL_PCT 75
 |   |   |   +-- data.ts                # BLS unemployment (v1, 12 h cache, last good kept), Yahoo daily bars, rule ticker list in app_settings key 'rules'
 |   |   +-- leaps/                     # LEAPS book (docs/leaps-rules.md); everything but data/screen/runner is pure
@@ -310,7 +311,7 @@ Helper functions:
 - `GET /api/settings` - trading settings (+ defaults, rules version, which AI keys are set, risk-per-trade preview). `PUT /api/settings` - validated save; requires `Authorization: Bearer <Supabase access token>` of an `is_admin` user (loopback requests without a token are allowed only when not on Railway). Settings live in `signal.app_settings` (key `trading`).
 - `GET /api/fundamentals/leverage` - serves both Fundamentals tabs: operating leverage `rows` and free cash flow `fcf` rows for eligible moat-finder tickers (from `sec_quarters`), both with live `marketCap` and TTM `fcfYield`, skipped tickers with reasons, current sync job; starts a background `'new'` sync when moat-finder has unclassified tickers (2 min cooldown). `POST /api/fundamentals/sync` `{mode: 'daily'|'full'}` (admin) - 202; 409 while a sync runs. 503 without the service role key or migration `20261021_sec_fundamentals.sql`.
 - `GET /api/leaps` - latest LEAPS screen (`leaps_market` + `leaps_screen` rows with per-book contracts and price levels), paper positions with levels from their fill, per-book cash/equity. `GET /api/leaps/runs` - last 60 LEAPS backtests, `latest` set (one per book, same range + rules version), running `job`, `lastSession`, `defaultFrom` (10 years back). `GET /api/leaps/runs/:id` - run + trades + equity + SPY `benchmark`. `POST /api/leaps/run` `{from, to}` (admin, 202, 409 while running, from 2012). `DELETE /api/leaps/runs/:id` (admin). 503 without the service role key or migration `20261025_leaps.sql`.
-- `GET /api/rules` - Rules page: Bear Market Radar per index (`confirmed` last month-end, `provisional` current month, 24-month history, last curve inversion), S&P 500 top-up check, DCA Zones per ticker, `actions`, data `notes`. Yahoo + BLS, 30 min cache. `PUT /api/rules/tickers` `{tickers}` (admin, 1-30 symbols) saves the list in `signal.app_settings` key `rules` (default SPY, QQQ).
+- `GET /api/rules` - Rules page: Bear Market Radar per index (`confirmed` last month-end, `provisional` current month, 24-month history, last curve inversion, Weinstein weekly `stage`), S&P 500 top-up check, DCA Zones per ticker (with its weekly `stage`), `actions`, data `notes`. Yahoo + BLS, 30 min cache. `PUT /api/rules/tickers` `{tickers}` (admin, 1-30 symbols) saves the list in `signal.app_settings` key `rules` (default SPY, QQQ).
 - `GET /api/sec/:ticker` - Dashboard Fundamentals tab from `sec_quarters`, else live SEC companyfacts (needs `SEC_USER_AGENT`); `source` stored / live / null with a `reason` (20-F filers, non-SEC tickers). 6 h cache. The Signa `/api/v1/fundamentals` call was dropped from `/api/stock/:symbol`.
 - `GET /health` - health check
 
@@ -371,6 +372,7 @@ Ports of the user's TradingView indicators in `/Users/longblack/local/developmen
 
 - **Bear Market Radar:** monthly closes of `^GSPC` / `^NDX` (Yahoo daily 5y, built into months), 10-month SMA, unemployment from BLS v1 (`LNS14000000`, previous month's rate per month, 12-month average), curve = monthly average of `^TNX` - `^IRX` (the Pine reads FRED T10Y3M), inverted within 24 months. BEAR after 2 weak month-ends below; clears above the SMA or when the economy clears. Not ported: the Zweig breadth-thrust buy-back (no free daily NYSE breadth), the VIX / VIX3M info row, the backtest rows.
 - **DCA Zones:** completed months from 10y of daily bars, EMA 12 seeded with the first close, 6-month ATR % (true range / previous close), swing = lowest low of the last 23 completed months and the highest high since; current month from this month's daily bars. Lines are the limit-order lines (last month's swing), zones use this month's swing. The per-cycle "tier already used" state is not tracked.
+- **Weinstein stage (info row, `rules/stage.ts`):** weekly closes (Monday-based weeks), 30-week SMA, slope over 5 weeks with a +/-0.5% flat band; Stage 2 = above a rising MA, 4 = below a falling MA, otherwise 1 after a decline / 3 after an advance. A week is confirmed once `today` (ET) is in a later week or on its weekend. Shown on both Radar cards and as the Stage column of the DCA Zones table (`TickerReport.stage`). Never feeds `actions`: the 2026-11-29 study (trading-scripts `backtest/weinstein.mjs`) found Stage 4 exits trailed the Radar (S&P 11.4% vs 12.9%, 4x the sells) and waiting out Stage 4 before DCA fills cost ~7% a fill.
 - **Top-up:** S&P 500 close vs its 252-session closing high, 20% trigger; per ticker due when the price is at or below its 2X line. The 21-day spacing is the user's to track.
 - **Ticker list:** `signal.app_settings` key `rules` (`{ tickers }`), default SPY, QQQ; admins edit it on the page.
 
@@ -453,8 +455,8 @@ cd frontend && npm run build
 Run the test suite to catch regressions before committing:
 
 ```bash
-cd backend && npm test          # 525 tests - one-shot
-cd frontend && npm test         # 103 tests - one-shot
+cd backend && npm test          # 539 tests - one-shot
+cd frontend && npm test         # 106 tests - one-shot
 
 cd backend && npm run test:watch   # watch mode
 cd frontend && npm run test:watch  # watch mode
@@ -505,9 +507,10 @@ cd frontend && npm run test:watch  # watch mode
 | `backend/src/__tests__/lib/originAuth.test.ts` | `originAuthorized` (off without a secret, exact match, surrounding whitespace ignored, arrays rejected), `requireOriginAuth` (403 without header, pass with secret, `/health` exempt) |
 | `backend/src/__tests__/rules/regime.test.ts` | Monthly bars, monthly averages, `prevMonth`; `bearRadar`: 10-month warm-up, BEAR after 2 weak month-ends, WARNING with a healthy economy, clears above the average or when the economy clears, lagged unemployment + 12-month average, skipped BLS month, 24-month curve window; `lastInversion`, `drawdownFromHigh` |
 | `backend/src/__tests__/rules/dca.test.ts` | `tierOf` thresholds, `fibTier` thirds, `verdictOf` (deeper buy tier, trims from score only), `dcaVerdict` (7-month minimum, line formulas, current-month new low), `splitMonths` |
-| `backend/src/__tests__/rules/report.test.ts` | `regimeReport` confirmed vs provisional month, `topUpReport` 20% trigger, `tickerReport` top-up flag and distance to 2X, `actions` wording, `parseBls`, `validateTickers` |
+| `backend/src/__tests__/rules/stage.test.ts` | `mondayOf`, `toWeeks`, `weinsteinStages` (warm-up, Stage 2 rise / Stage 4 fall, dip below a rising MA = 3, flat after a fall = 1, slope %), `stageReport` (provisional weekday week, weekend confirm, run length, too little history) |
+| `backend/src/__tests__/rules/report.test.ts` | `regimeReport` confirmed vs provisional month, weekly stage carried but never in `actions`, `tickerReport` stage, `topUpReport` 20% trigger, `tickerReport` top-up flag and distance to 2X, `actions` wording, `parseBls`, `validateTickers` |
 | `backend/src/__tests__/fundamentals/snapshot.test.ts` | `secSnapshot`: TTM sums + margins, YoY growth, split-scaled market cap / P/E / P/S / FCF yield, broken quarter runs, 16-week Q4, loss (no P/E), stale flag, empty input |
-| `frontend/src/__tests__/lib/rules.test.ts` | `regimeTone`, `tierTone`, price / signed % / month formatters, `parseTickerInput` |
+| `frontend/src/__tests__/lib/rules.test.ts` | `regimeTone`, `tierTone`, `stageTone`, `fmtStage`, price / signed % / month / day formatters, `parseTickerInput` |
 | `backend/src/__tests__/lib/apiUsage.test.ts` | UTC day key, pending call accumulation per source |
 | `backend/src/__tests__/lib/gexParsing.test.ts` | `parseGexRawResponse`: Signa camelCase vs snake_case field fallback chains (`gammaFlipLevel`/`gamma_flip`/`gammaFlipPoint`, `callWall`/`call_wall`, `putWall`, `regimeAboveFlip`/`above_flip`/`aboveFlip`, `current_price`/`currentPrice`), per-expiry `rawLevels` preservation, cross-expiry strike aggregation, `net_gex` explicit vs sum-all-levels fallback vs null, zero-strike skip, symbol normalisation |
 

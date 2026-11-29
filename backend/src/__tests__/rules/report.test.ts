@@ -26,6 +26,17 @@ describe('regimeReport', () => {
     expect(r.confirmed!.month).toBe('2026-01');
     expect(r.provisional).toBeNull();
   });
+  it('carries the weekly stage (13 monthly bars are too few weeks for one)', () => {
+    const d = days(Array.from({ length: 13 }, (_, i) => 100 + i));
+    const r = regimeReport('S&P 500', '^GSPC', d, '2026-02-01', new Map(), new Map());
+    expect(r.stage.confirmed?.stage).toBeNull();
+    expect(r.stage.weeks).toBe(0);
+  });
+  it('leaves the to-do list alone whatever the stage says', () => {
+    const r = regimeReport('S&P 500', '^GSPC', days([100]), '2026-02-01', new Map(), new Map());
+    const declining = { ...r, stage: { ...r.stage, confirmed: { week: '2026-01-26', lastDate: '2026-01-30', close: 1, ma: 2, slopePct: -3, stage: 4 as const } } };
+    expect(actions([declining], { index: 'S&P 500', drawdownPct: -5, thresholdPct: 20, active: false }, [])).toEqual([expect.stringContaining('Nothing to do')]);
+  });
 });
 
 describe('topUpReport', () => {
@@ -45,6 +56,16 @@ describe('tickerReport', () => {
     const r = tickerReport('X', d, '2026-01-20', false);
     expect(r.pctTo2x).toBeLessThan(0);
   });
+  it('carries the weekly stage of the ticker', () => {
+    const weekly: DayBar[] = Array.from({ length: 60 }, (_, i) => {
+      const date = new Date(Date.UTC(2025, 0, 3 + 7 * i)).toISOString().slice(0, 10);
+      const c = 100 + i;
+      return { date, open: c, high: c, low: c, close: c };
+    });
+    const r = tickerReport('X', weekly, '2026-03-01', false);
+    expect(r.stage.confirmed?.stage).toBe(2);
+    expect(r.stage.weeks).toBeGreaterThan(0);
+  });
 });
 
 const row = (state: RegimeRow['state'], month = '2026-10'): RegimeRow => ({
@@ -52,6 +73,7 @@ const row = (state: RegimeRow['state'], month = '2026-10'): RegimeRow => ({
 });
 const regime = (confirmed: RegimeRow['state'], provisional: RegimeRow['state'] | null): RegimeReport => ({
   index: 'S&P 500', symbol: '^GSPC', confirmed: row(confirmed), provisional: provisional ? row(provisional, '2026-11') : null, history: [], lastInversion: null,
+  stage: { confirmed: null, provisional: null, since: null, weeks: 0 },
 });
 const noTopUp: TopUpReport = { index: 'S&P 500', drawdownPct: -5, thresholdPct: 20, active: false };
 

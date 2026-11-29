@@ -14,6 +14,24 @@ export interface RegimeRow {
   state: RegimeState;
 }
 
+export type Stage = 1 | 2 | 3 | 4;
+
+export interface StageRow {
+  week: string;
+  lastDate: string;
+  close: number;
+  ma: number | null;
+  slopePct: number | null;
+  stage: Stage | null;
+}
+
+export interface StageReport {
+  confirmed: StageRow | null;
+  provisional: StageRow | null;
+  since: string | null;
+  weeks: number;
+}
+
 export interface RegimeReport {
   index: string;
   symbol: string;
@@ -21,6 +39,7 @@ export interface RegimeReport {
   provisional: RegimeRow | null;
   history: RegimeRow[];
   lastInversion: string | null;
+  stage?: StageReport;
 }
 
 export interface TopUpReport {
@@ -41,6 +60,7 @@ export interface TickerReport {
   swing: { low: number; high: number } | null;
   pctTo2x: number | null;
   topUpDue: boolean;
+  stage?: StageReport;
 }
 
 export interface RulesResponse {
