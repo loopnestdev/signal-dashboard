@@ -9,7 +9,6 @@ const JOB_LABELS: Record<string, string> = {
   darkpool: 'Dark pool prints',
   'flow-alerts': 'Options flow alerts',
   'curated-flow': 'Curated flow',
-  'option-chain': 'Option quotes (Cboe)',
   gex: 'GEX levels',
   rollup: 'Dark pool daily rollup',
   'raw-flow': 'Large prints (market-wide)',
@@ -17,6 +16,7 @@ const JOB_LABELS: Record<string, string> = {
   scanner: 'Flow scanner',
   earnings: 'Earnings calendar',
   fundamentals: 'SEC fundamentals',
+  leaps: 'LEAPS screen',
 };
 
 const JOB_TIPS: Record<string, string> = {
@@ -24,13 +24,13 @@ const JOB_TIPS: Record<string, string> = {
   darkpool: 'Latest 50 off-exchange prints per tracked ticker, every 30 minutes. Each print is classed as buying or selling by where it traded vs the bid-ask midpoint.',
   'flow-alerts': 'Unusual Whales options flow alerts (repeated hits, unusual volume) per tracked ticker, hourly.',
   'curated-flow': "Signa's AI-scored institutional options trades, market-wide, kept for tracked tickers.",
-  'option-chain': 'Option bid/ask, implied volatility, open interest and Greeks from Cboe (free, ~15 min delayed) for contracts about 30 and 60 days out, taken just after the close. Needed later to price paper trades and backtests. Also records each ticker\'s 30-day IV. Uses no Signa calls; Yahoo is the fallback.',
   gex: 'Dealer gamma levels per tracked ticker after the close: gamma flip, call wall, put wall, and net gamma by strike.',
   rollup: "Summarises each ticker's dark pool prints into one buy/sell row per day (kept permanently) and deletes raw prints older than 60 days.",
   'raw-flow': 'Market-wide options prints of $250K+, hourly. The Flow Scanner discovers new tickers from this feed.',
   'signa-scan': "Signa's ranked bullish and bearish technical scan, recorded once a day as a cross-check for the scanner.",
   scanner: 'Scores every ticker in the large-print feed with the Radon formula and promotes the best into data collection.',
   earnings: 'Upcoming earnings dates for every US-listed company over the next 30 days, from the free Nasdaq calendar. Used by the earnings rules (no new options trades within 10 trading days of a report; close before it). Uses no Signa calls.',
+  leaps: 'LEAPS market state, screen, real LEAPS quotes and paper books after the close. Paused: Cboe has refused option-quote requests since 2026-11-20, so it waits for a new quote source. Manual run: npm run collect -- leaps.',
   fundamentals: "Checks each moat-finder ticker's newest SEC filing and, when a new 10-Q or 10-K appeared, downloads its quarterly revenue and operating income for the Fundamentals view. Free; spaced to about 4 SEC requests per second. Uses no Signa calls.",
 };
 
@@ -175,7 +175,7 @@ export function DataCollectionView() {
             )}
           </h2>
           <p style={{ fontSize: '13px', color: C.inkMute, marginTop: 3, marginBottom: 0 }}>
-            Dark pool, options flow, GEX, signals and option quotes recorded each trading day for backtesting
+            SEC fundamentals and the earnings calendar every trading day; Signa data (dark pool, flow, GEX, signals) only while a Signa key is set
           </p>
         </div>
         <button
@@ -215,7 +215,7 @@ export function DataCollectionView() {
 
           <Card
             title="Scheduled jobs (US Eastern time, trading days)"
-            tip="Each job runs automatically on the Railway server. A missed run cannot be filled in later because Signa only serves live data, so check here for errors."
+            tip="Each scheduled job runs automatically on the Railway server. Signa jobs show as off when SIGNA_API_KEY is not set; a paused job only runs by hand."
           >
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
@@ -236,7 +236,9 @@ export function DataCollectionView() {
                         {JOB_LABELS[j.job] ?? j.job}
                         {JOB_TIPS[j.job] && <InfoTip tip={JOB_TIPS[j.job]} />}
                       </td>
-                      <td className="tnum" style={{ ...cell, fontSize: '12px' }}>{j.slotsEt.join(' ')}</td>
+                      <td className="tnum" style={{ ...cell, fontSize: '12px', color: j.state === 'scheduled' ? undefined : C.inkMute }}>
+                        {j.state === 'paused' ? 'paused' : j.state === 'needs-signa' ? 'off (no Signa key)' : j.slotsEt.join(' ')}
+                      </td>
                       <td style={cell}>{j.lastRun ? fmtTime(j.lastRun.started_at) : '-'}</td>
                       <td style={cell}>{j.lastRun ? <StatusPill status={j.lastRun.status} /> : <span style={{ color: C.inkMute }}>never</span>}</td>
                       <td className="tnum" style={{ ...cell, textAlign: 'right' }}>{fmtInt(j.lastRun?.rows_written ?? null)}</td>

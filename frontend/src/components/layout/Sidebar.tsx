@@ -1,26 +1,20 @@
 import { useState, type KeyboardEvent } from 'react';
 import {
-  LayoutDashboard, TrendingUp, Activity, BarChart2, Eye, Map,
-  Plus, X, ChevronRight, LogOut, LogIn, Search, BookOpen,
-  Sun, Moon, Pencil, Database, Radar, Settings, LineChart, Building2, Hourglass,
+  LayoutDashboard, TrendingUp, Map,
+  Plus, X, ChevronRight, LogOut, LogIn, BookOpen,
+  Sun, Moon, Pencil, Database, Settings, Building2, Hourglass,
 } from 'lucide-react';
 import { C } from '../../lib/colors';
 import type { WatchlistGroup } from '../../hooks/useWatchlist';
 
-export type View = 'dashboard' | 'market' | 'sector-map' | 'options-flow' | 'gamma' | 'dark-pool' | 'market-scan' | 'playbook' | 'flow-scanner' | 'fundamentals' | 'leaps' | 'data-collection' | 'performance' | 'settings';
+export type View = 'dashboard' | 'market' | 'sector-map' | 'playbook' | 'fundamentals' | 'leaps' | 'data-collection' | 'settings';
 
 const NAV = [
   { id: 'dashboard' as View,    label: 'Dashboard',       Icon: LayoutDashboard },
   { id: 'market' as View,       label: 'Market Analysis', Icon: TrendingUp },
   { id: 'sector-map' as View,   label: 'Sectors',         Icon: Map },
-  { id: 'options-flow' as View, label: 'Options Flow',    Icon: Activity },
-  { id: 'gamma' as View,        label: 'Gamma / GEX',     Icon: BarChart2 },
-  { id: 'dark-pool' as View,    label: 'Dark Pool',        Icon: Eye },
-  { id: 'market-scan' as View,  label: 'Market Scanner',  Icon: Search },
-  { id: 'flow-scanner' as View, label: 'Flow Scanner',    Icon: Radar },
   { id: 'fundamentals' as View, label: 'Fundamentals',    Icon: Building2 },
   { id: 'leaps' as View,        label: 'LEAPS',           Icon: Hourglass },
-  { id: 'performance' as View,  label: 'Performance',     Icon: LineChart },
   { id: 'playbook' as View,     label: 'Playbook',         Icon: BookOpen },
   { id: 'data-collection' as View, label: 'Data Collection', Icon: Database },
   { id: 'settings' as View,     label: 'Settings',        Icon: Settings },

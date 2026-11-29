@@ -2,15 +2,11 @@ import { useState } from 'react';
 import { C, changeColor } from '../lib/colors';
 import type { StockResponse, StockDecision, MovingAverages, FibLevel } from '../types/stock';
 import type { WatchlistGroup } from '../hooks/useWatchlist';
-import { SignaCard } from './SignaCard';
 
-export type StockTab = 'signal' | 'technical' | 'options' | 'gex' | 'fundamentals' | 'moat';
+export type StockTab = 'technical' | 'fundamentals' | 'moat';
 
 const TABS: { id: StockTab; label: string }[] = [
-  { id: 'signal',       label: 'Signal' },
   { id: 'technical',    label: 'Technical' },
-  { id: 'options',      label: 'Options' },
-  { id: 'gex',          label: 'GEX' },
   { id: 'moat',         label: 'Moat' },
   { id: 'fundamentals', label: 'Fundamentals' },
 ];
@@ -292,41 +288,6 @@ export function StockPanel({
         })}
       </div>
 
-      {/* ── SIGNAL TAB ── */}
-      {activeTab === 'signal' && (
-        <>
-          {data.signa ? (
-            <div style={{ padding: '0 24px' }}>
-              <SignaCard signa={data.signa} currentPrice={data.price} />
-            </div>
-          ) : (
-            <div style={{ padding: '32px 24px', textAlign: 'center' }}>
-              <div style={{ fontSize: '13px', color: C.inkMute }}>No signal data for {data.symbol}</div>
-              <div style={{ fontSize: '11px', color: C.inkMute, marginTop: 4, opacity: 0.7 }}>
-                Requires Signa.ai API key
-              </div>
-            </div>
-          )}
-
-          {/* Composite score / analysis */}
-          {data.analysis && (
-            <div style={{
-              margin: '0 24px 24px',
-              background: C.canvasSoft, border: `1px solid ${C.border}`,
-              borderRadius: 8, padding: '14px 16px',
-            }}>
-              <pre style={{
-                margin: 0, fontSize: '12px', color: C.inkSec,
-                fontFamily: 'inherit', whiteSpace: 'pre-wrap',
-                lineHeight: 1.65, fontWeight: 300,
-              }}>
-                {data.analysis}
-              </pre>
-            </div>
-          )}
-        </>
-      )}
-
       {/* ── TECHNICAL TAB ── */}
       {activeTab === 'technical' && (
         <>
@@ -407,6 +368,22 @@ export function StockPanel({
               })}
             </div>
           </div>
+
+          {data.analysis && (
+            <div style={{
+              margin: '0 24px 24px',
+              background: C.canvasSoft, border: `1px solid ${C.border}`,
+              borderRadius: 8, padding: '14px 16px',
+            }}>
+              <pre style={{
+                margin: 0, fontSize: '12px', color: C.inkSec,
+                fontFamily: 'inherit', whiteSpace: 'pre-wrap',
+                lineHeight: 1.65, fontWeight: 300,
+              }}>
+                {data.analysis}
+              </pre>
+            </div>
+          )}
         </>
       )}
     </div>

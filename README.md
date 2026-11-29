@@ -15,21 +15,12 @@ Auto-refreshes every 45 seconds. No brokerage account or paid data subscription 
 |  WATCHLIST  [Default]  [AI-MEM x]  [+ New list]                           |
 |  [Search ticker...]  [Analyze -->]    AAPL x  NVDA x                          |
 |                                                                           |
-|  +- SIGNA.AI SIGNAL --------------------------------------------------+   |
-|  |  ● BULLISH  Grade A  Stage 3 - Mark-up  87% conf.  Risk: Low       |   |
-|  |  ^ Nightly 30+ model pipeline - matches Signa Canvas Action Card   |   |
-|  |  WEEKLY (1W)  ● BULLISH  Grade A  87% conf.  [OK] Aligned             |   |
-|  |  ENTRY $181.00  STOP $174.50  TARGET $198.00  2.3x                 |   |
-|  |  SENTIMENT - 61d  ████████████░░░  92% Bullish  8% Bearish         |   |
-|  +--------------------------------------------------------------------+   |
+|  AAPL  BULLISH                                        $358.54  -0.08%   |
+|  [Technical]  [Moat]  [Fundamentals]                                     |
 |                                                                           |
 |  +- MOVING AVERAGES --------------------------------------------------+   |
 |  |  EMA5   ████████████▌---------  +1.2%  $180.12                     |   |
 |  |  EMA21  -----------▌████████    -0.8%  $183.80                     |   |
-|  +--------------------------------------------------------------------+   |
-|                                                                           |
-|  +- OPTIONS INTELLIGENCE ---------------------------------------------+   |
-|  |  BULLISH  High confidence  C/P 1.8  GEX flip $178                  |   |
 |  +--------------------------------------------------------------------+   |
 |                                                                           |
 |  +- FUNDAMENTALS -----------------------------------------------------+   |
@@ -42,7 +33,7 @@ Auto-refreshes every 45 seconds. No brokerage account or paid data subscription 
 |  |    XLF Financials  ██████    +1.4%  ▲50d                           |   |
 |  +--------------------------------------------------------------------+   |
 |                                                                           |
-|  +- SIGNA.AI - Market Analysis ---------------------------------------+   |
+|  +- Market Analysis -------------------------------------------------+   |
 |  |  ENVIRONMENT: Bull trend | VIX 18.4                                |   |
 |  |  --> SPY above all major MAs  [OK] Breadth expanding  [WARN] FOMC in 3d      |   |
 |  +--------------------------------------------------------------------+   |
@@ -59,9 +50,7 @@ Auto-refreshes every 45 seconds. No brokerage account or paid data subscription 
 | Invite-only access | When Supabase is configured, users must sign in with Google and be approved by an admin before gaining access |
 | Admin approval panel | Admin sees pending access requests in-app and approves with one click; new users see "Access Pending" until approved |
 | Google Sign-In | Supabase Google OAuth - watchlist syncs across devices when signed in; localStorage fallback when unconfigured |
-| Signa.ai signal | Nightly 30+ model engine direction (BULLISH/BEARISH) matching Signa Canvas; Grade, Stage, Confidence, Risk - pill badges; weekly (1W) alignment row; sentiment gauge; news |
 | Stock watchlist - named groups | Create named watchlist groups; syncs to Supabase when signed in, localStorage otherwise |
-| Options Intelligence | Options flow (C/P, premium, notable trades), dark pool (off-exchange vol, fills), gamma exposure (GEX, flip point, key strikes) - synthesized with directional assessment |
 | Fundamentals panel | Valuation, Growth, Profitability, Financial Health, Ownership & Analyst - always rendered, empty state when unavailable |
 | Fibonacci levels | 9 auto-computed retracement + extension levels from 52-week high/low |
 | Moving averages - heat bars | EMA5, EMA21, EMA55, SMA200; centered heat bar (green right if above, red left if below) |
@@ -72,12 +61,10 @@ Auto-refreshes every 45 seconds. No brokerage account or paid data subscription 
 | Structured terminal analysis | Signa output parsed into sections; plain text for Gemini/template fallback |
 | Alert banner | FOMC event (within 72h), VIX spike (>30) warnings |
 | Auto-refresh | Every 45 seconds with manual refresh and "updated Xs ago" counter |
-| Flow Scanner | Port of Radon's discovery scorer: large options prints + dark pool --> 0-100 score; tradeable names scoring 45+ are added to data collection automatically for 14 days (capped at 12), alongside a permanent core of index ETFs and large caps |
-| Data collection | Scheduled recorder (US trading days, ET) storing dark pool prints, UW options flow alerts, curated flow, GEX levels, Signa signals and option quotes to Supabase for later backtesting; Data Collection view shows job health and Signa API usage vs the daily quota |
+| Data collection | Scheduled recorder (US trading days, ET). Always: SEC fundamentals (07:00) and the Nasdaq earnings calendar (08:30). Only while `SIGNA_API_KEY` is set: Signa signals, scan, dark pool, flow, GEX and the flow scanner. The LEAPS screen is paused (Cboe refuses option-quote requests since 2026-11-20; run it by hand). Data Collection view shows each job's state, last run and stored history |
 | Fundamentals (operating leverage) | For every US-listed stock researched in moat-finder: latest quarter's operating income, operating margin vs a year ago, revenue growth, incremental margin, degree of operating leverage (DOL), a leverage rank, market cap and FCF yield, from SEC 10-Q/10-K filings. New moat-finder research is added when the page is opened; new filings are picked up daily at 07:00 ET. Non-US listings and ADRs (20-F/40-F filers) are left out |
 | Fundamentals (free cash flow) | Second tab: latest quarter's free cash flow (operating cash flow minus capex) vs the quarter before and a year earlier, how many quarters in a row it has risen, FCF margin, cash & equivalents, market cap and FCF yield (last 4 quarters of FCF / market cap). Filtered to companies whose FCF grew quarter on quarter (or 2+ / 3+ quarters in a row, or all); every column sorts. Same moat-finder universe and SEC data as the operating leverage tab |
 | LEAPS | Index books IS (SPY) and IQ (QQQ): each always holds one deep ITM LEAPS on its index (30% of the book, rolled yearly, rest in T-bills), compared with that index. Stock books: long-dated calls (15-27 months) on large, profitable US companies, bought only when SPY is in a pullback or correction (`docs/leaps-rules.md`). Daily screen with the contract each strike book would buy (deep ITM / ATM / OTM), its break-even and +100% stock prices (today, in 6 months, at expiry) and the sell-limit price for the half sale; Signa dark pool / flow / LEAPS-print confirmation; three paper books; 10-year backtest on modeled prices compared against SPY |
-| Performance | Saved replays of the three paper books: equity curves vs SPY, win rate, average R, profit factor, drawdown, go-live checklist, trade list, skipped-signal reasons; admins can run a new replay from the page |
 
 ---
 
@@ -137,7 +124,6 @@ signal-dashboard/
 |   |   |   +-- FundamentalsPanel.tsx  # Valuation/growth/margins section
 |   |   |   +-- FundamentalsView.tsx   # SEC operating leverage + free cash flow tabs for moat-finder tickers
 |   |   |   +-- SectorHeatmap.tsx      # Sectors + accordion sub-sectors
-|   |   |   +-- SignaCard.tsx          # Signa.ai signal card
 |   |   |   +-- Skeleton.tsx           # Loading shimmer skeletons
 |   |   |   +-- StockPanel.tsx         # Full stock analysis panel
 |   |   |   +-- StockSearch.tsx        # Search bar + named watchlist groups
@@ -235,18 +221,18 @@ The frontend proxies `/api/*` to `:3001` via Vite's dev proxy - no CORS config n
 | --- | --- | --- | --- |
 | `PORT` | No | `3001` | Backend HTTP port |
 | `FRONTEND_URL` | No | `http://localhost:5173` | CORS allowed origin |
-| `SIGNA_API_KEY` | No | - | Signa.ai API key - enables stock signals, options intelligence, fundamentals, and AI market analysis |
+| `SIGNA_API_KEY` | No | - | Signa.ai API key - enables the Dashboard Fundamentals tab, Signa market analysis and the Signa collector jobs (signals, scan, dark pool, flow, GEX, flow scanner). Without it the collector still runs SEC fundamentals and the earnings calendar |
 | `GEMINI_API_KEY` | No | - | Google AI Studio key - used as AI analysis fallback when `SIGNA_API_KEY` is absent |
 | `ANTHROPIC_API_KEY` | No | - | Anthropic key - enables Claude as the AI provider (chosen in the app's Settings page) |
 | `AI_PROVIDER` | No | - | Set to `none` to always use template analysis, whatever Settings says |
 | `SUPABASE_URL` | For data collection | - | coredb project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | For data collection | - | Service role key - the backend writes collector tables (RLS has no client policies). Never expose it to the frontend |
-| `COLLECTOR_ENABLED` | No | `false` | `true` starts the scheduled data collector. Enable on **one** deployment only (Railway); a second collector doubles Signa API usage |
+| `COLLECTOR_ENABLED` | No | `false` | `true` starts the scheduled data collector (needs `SUPABASE_SERVICE_ROLE_KEY`; a Signa key is optional). Enable on **one** deployment only (Railway); a second collector doubles API usage |
 | `SIGNA_DAILY_LIMIT` | No | `1000` | Your Signa plan's daily call quota (REST + MCP share it) |
 | `SIGNA_RESERVE_CALLS` | No | `200` | Calls kept free for dashboard browsing; collector jobs are skipped once usage reaches `limit - reserve` |
 | `SEC_USER_AGENT` | For Fundamentals | - | `<app name> <contact email>` sent with every SEC EDGAR request (SEC requires it). Without it the Fundamentals view shows stored quarters but cannot fetch new filings |
 | `ORIGIN_AUTH_SECRET` | No | - | When set, every request except `/health` must carry `X-Origin-Auth` with this value (403 otherwise). A Cloudflare Transform Rule adds the header on the proxied API domain, so requests that skip Cloudflare's WAF are refused |
-| `SCANNER_PROMOTE_SCORE` | No | `45` | Flow Scanner score (0-100) needed to add a symbol to data collection (not a trade signal) |
+| `SCANNER_PROMOTE_SCORE` | No | `45` | (Signa key only) Flow Scanner score (0-100) needed to add a symbol to data collection (not a trade signal) |
 | `SCANNER_MAX_PROMOTED` | No | `12` | Cap on scanner-added symbols (each costs ~22 Signa calls per trading day) |
 | `SCANNER_DP_LOOKUPS` | No | `10` | Live dark pool pulls per scanner run for untracked candidates |
 
@@ -407,15 +393,15 @@ Run [`supabase/migrations/20261004_data_collector.sql`](supabase/migrations/2026
 
 Then run [`supabase/migrations/20261005_flow_scanner.sql`](supabase/migrations/20261005_flow_scanner.sql) for the Flow Scanner (`raw_flow`, `signa_scans`, `scanner_candidates`, and `source` / `expires_at` columns on `tracked_symbols`). Choose **Run and enable RLS** if Supabase asks.
 
-Then run [`supabase/migrations/20261006_cboe_option_quotes.sql`](supabase/migrations/20261006_cboe_option_quotes.sql): Greek columns on `option_quotes` and the `iv_daily` table. Option quotes come from Cboe's free delayed chain (Yahoo rate-limits cloud servers).
+Then run [`supabase/migrations/20261006_cboe_option_quotes.sql`](supabase/migrations/20261006_cboe_option_quotes.sql): Greek columns on `option_quotes` and the `iv_daily` table (history from the retired option-chain job).
 
 Then run [`supabase/migrations/20261007_app_settings.sql`](supabase/migrations/20261007_app_settings.sql): the `app_settings` table behind the Settings page (only admins can save).
 
-Then run [`supabase/migrations/20261007_backtest_runs.sql`](supabase/migrations/20261007_backtest_runs.sql): stored replay results (`backtest_runs`, `backtest_trades`, `backtest_equity`). Run a replay with `cd backend && npm run backtest -- --from 2026-10-05 --to 2026-11-20 --trades` (add `--save` to store it), or from the app's **Performance** page (admins: **Run replay**). Then run [`supabase/migrations/20261008_flow_daily.sql`](supabase/migrations/20261008_flow_daily.sql): the `flow_daily` view behind the Performance page's flow study (call-heavy vs put-heavy days and what the stock did next). The Performance page shows each book's equity curve against SPY, the go-live checklist, every trade (including what holding through earnings would have made) and why signals were skipped.
+Then run [`supabase/migrations/20261007_backtest_runs.sql`](supabase/migrations/20261007_backtest_runs.sql): stored replay results (`backtest_runs`, `backtest_trades`, `backtest_equity`). Run a replay with `cd backend && npm run backtest -- --from 2026-10-05 --to 2026-11-20 --trades` (add `--save` to store it). Then run [`supabase/migrations/20261008_flow_daily.sql`](supabase/migrations/20261008_flow_daily.sql): the `flow_daily` view (flow alert premium per ticker-day). The Performance page was removed in 1.14.0; saved runs stay in the tables.
 
 Then run [`supabase/migrations/20261021_sec_fundamentals.sql`](supabase/migrations/20261021_sec_fundamentals.sql): `sec_companies` (each moat-finder ticker's SEC classification and newest filing) and `sec_quarters` (permanent quarterly revenue + operating income history) behind the **Fundamentals** view. Load everything once with `cd backend && npm run fundamentals -- full` (about 200 SEC requests, ~1 minute) or the page's **Re-download all** button (admins).
 
-Then run [`supabase/migrations/20261025_leaps.sql`](supabase/migrations/20261025_leaps.sql): the **LEAPS** view's tables (`leaps_market`, `leaps_screen`, `leaps_quotes`, `leaps_positions`, `leaps_runs`, `leaps_trades`, `leaps_equity`) plus `net_income` and `diluted_shares` columns on `sec_quarters`, then [`supabase/migrations/20261025_leaps_index_book.sql`](supabase/migrations/20261025_leaps_index_book.sql) (index book, `leaps_interest`, and the `grid` flag for the daily LEAPS research quotes), then [`supabase/migrations/20261025_leaps_split_index_books.sql`](supabase/migrations/20261025_leaps_split_index_books.sql) (index books IS / IQ). The SEC sync now also covers the LEAPS candidate list (`backend/src/leaps/universe.ts`, ~120 large caps), so run `npm run fundamentals -- full` once more to load their history and the new columns. The collector's `leaps` job (close + 45 min) screens the list, records real Cboe LEAPS quotes and runs the paper books; run it by hand with `npm run collect -- leaps`. Backtest: `npm run leaps -- [--from 2016-10-25] [--to YYYY-MM-DD] [--book L1|L2|L3|IS|IQ|all] [--save] [--trades]`, or **Run backtest** on the LEAPS page (admins).
+Then run [`supabase/migrations/20261025_leaps.sql`](supabase/migrations/20261025_leaps.sql): the **LEAPS** view's tables (`leaps_market`, `leaps_screen`, `leaps_quotes`, `leaps_positions`, `leaps_runs`, `leaps_trades`, `leaps_equity`) plus `net_income` and `diluted_shares` columns on `sec_quarters`, then [`supabase/migrations/20261025_leaps_index_book.sql`](supabase/migrations/20261025_leaps_index_book.sql) (index book, `leaps_interest`, and the `grid` flag for the daily LEAPS research quotes), then [`supabase/migrations/20261025_leaps_split_index_books.sql`](supabase/migrations/20261025_leaps_split_index_books.sql) (index books IS / IQ). The SEC sync now also covers the LEAPS candidate list (`backend/src/leaps/universe.ts`, ~120 large caps), so run `npm run fundamentals -- full` once more to load their history and the new columns. The collector's `leaps` job screens the list, records real Cboe LEAPS quotes and runs the paper books. It is paused (not scheduled) because Cboe has refused option-quote requests since 2026-11-20; run it by hand with `npm run collect -- leaps`. Backtest: `npm run leaps -- [--from 2016-10-25] [--to YYYY-MM-DD] [--book L1|L2|L3|IS|IQ|all] [--save] [--trades]`, or **Run backtest** on the LEAPS page (admins).
 
 Then run [`supabase/migrations/20261026_dp_ext_hours.sql`](supabase/migrations/20261026_dp_ext_hours.sql): the `is_ext_hours` column on `dp_prints` for Signa's extended-hours flag on dark pool prints.
 
@@ -659,10 +645,10 @@ Cloudflare Pages is automatically behind Cloudflare's WAF. For additional protec
 The project includes a Vitest test suite covering all business-critical logic. Run tests before pushing changes.
 
 ```bash
-# Run all backend tests (134 tests)
+# Run all backend tests (489 tests)
 cd backend && npm test
 
-# Run all frontend tests (55 tests)
+# Run all frontend tests (96 tests)
 cd frontend && npm test
 
 # Watch mode during development
@@ -722,11 +708,7 @@ Returns stock analysis for a symbol. Includes technical score, sector ETF score,
 
 ### `GET /api/collector/status`
 
-Data collector health for the Data Collection view: whether recording is enabled on this server, tracked symbols, Signa calls used today vs `SIGNA_DAILY_LIMIT`, each job's ET schedule and last run, stored row counts per table, rows collected per trading day, and recent failed/partial runs. Cached 60 seconds. Returns 503 when `SUPABASE_SERVICE_ROLE_KEY` is unset or the migration has not been run.
-
-### `GET /api/scanner`
-
-Flow Scanner results for the latest scanned session (or `?date=YYYY-MM-DD`): every scored symbol with its Radon score breakdown, options bias, dark pool direction/ratio/sustained days, confluence, sweeps, vol/OI, premium, filter result and promotion status; the active core and scanner-promoted symbols with expiry; Signa's bullish/bearish scan lists; and the scanner thresholds. Cached 60 seconds.
+Data collector health for the Data Collection view: whether recording is enabled on this server, tracked symbols, Signa calls used today vs `SIGNA_DAILY_LIMIT`, each job's ET schedule, state (`scheduled`, `paused`, or `needs-signa` when no Signa key is set) and last run, stored row counts per table, rows collected per trading day, and recent failed/partial runs. Cached 60 seconds. Returns 503 when `SUPABASE_SERVICE_ROLE_KEY` is unset or the migration has not been run.
 
 ### `GET /api/fundamentals/leverage`
 

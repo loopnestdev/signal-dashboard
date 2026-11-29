@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.14.0] - 2026-11-29
+
+### Changed - The collector runs without Signa
+
+- The collector no longer needs `SIGNA_API_KEY` to start. SEC fundamentals and the earnings calendar always run. The Signa jobs (signals, scan, dark pool, flow alerts, curated flow, large prints, flow scanner, GEX, dark pool rollup) run only while a Signa key is set, so cancelling Signa leaves the free jobs working.
+- The LEAPS screen is paused (not scheduled). Cboe has refused option-quote requests since 2026-11-20. It still runs by hand with `npm run collect -- leaps`.
+- The Data Collection page shows each job as scheduled, paused, or off (no Signa key).
+
+### Removed
+
+- Menus: Options Flow, Gamma / GEX, Dark Pool, Market Scanner, Flow Scanner and Performance. Replaying the stored history (Book A -33%, Book B no trades, Book C -7.7% vs SPY -6%, 2026-10-05 -> 11-27) and testing the flow and scan data found no edge a free screen did not match. Their API routes (`/api/options-flow`, `/api/dark-pool`, `/api/gamma-gex`, `/api/market-scan`, `/api/scanner`, `/api/unusual-flow`, `/api/gex/:ticker`, `/api/backtest/*`) are gone too. Stored data and saved replay runs stay in Supabase, and `npm run backtest` still works.
+- Dashboard tabs Signal, Options and GEX. The stock analysis text moved to the Technical tab.
+- The paper-book sizing, limits and costs sections of Settings. Their saved values are kept.
+- The `option-chain` collector job (30-60 day Cboe quotes for the paper books) and the Yahoo option-chain fallback.
+
+---
+
 ## [1.13.1] - 2026-11-01
 
 ### Security - Backend reachable only through Cloudflare

@@ -1,11 +1,11 @@
-import { getSettings, RULES_VERSION } from '../lib/settings.js';
+import { getSettings } from '../lib/settings.js';
 import { loadMarketData } from './data.js';
 import { runBacktest, type BacktestResult } from './engine.js';
 import { summarize, type Summary } from './metrics.js';
 import type { RunRequest } from './report.js';
 import { saveRun } from './store.js';
 
-// One replay of the requested books with the saved settings; shared by the CLI and POST /api/backtest/run.
+// One replay of the requested books with the saved settings (npm run backtest).
 
 export interface BookOutcome {
   result: BacktestResult;
@@ -26,46 +26,4 @@ export async function replay(req: RunRequest, save: boolean, onBook?: (book: str
     outcomes.push({ result, summary, runId });
   }
   return { sessions: data.days, outcomes };
-}
-
-// A replay over weeks of history takes minutes, longer than a request should wait, so the API runs one at a time
-// in the background and the page polls this state.
-export interface ReplayJob {
-  state: 'running' | 'done' | 'failed';
-  request: RunRequest;
-  rulesVersion: string;
-  startedAt: string;
-  finishedAt: string | null;
-  currentBook: string | null;
-  runIds: string[];
-  error: string | null;
-  startedBy: string;
-}
-
-let job: ReplayJob | null = null;
-
-export const currentJob = (): ReplayJob | null => job;
-
-export function startReplayJob(req: RunRequest, startedBy: string): ReplayJob | null {
-  if (job?.state === 'running') return null;
-  const j: ReplayJob = {
-    state: 'running', request: req, rulesVersion: RULES_VERSION, startedAt: new Date().toISOString(), finishedAt: null,
-    currentBook: null, runIds: [], error: null, startedBy,
-  };
-  job = j;
-  replay(req, true, book => { j.currentBook = book; })
-    .then(({ outcomes }) => {
-      j.runIds = outcomes.map(o => o.runId!).filter(Boolean);
-      j.state = 'done';
-    })
-    .catch(err => {
-      j.error = err instanceof Error ? err.message : String(err);
-      j.state = 'failed';
-      console.warn('[backtest] replay failed:', err);
-    })
-    .finally(() => {
-      j.finishedAt = new Date().toISOString();
-      j.currentBook = null;
-    });
-  return j;
 }

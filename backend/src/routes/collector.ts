@@ -3,9 +3,9 @@ import { getFromCache, setToCache } from '../lib/cache.js';
 import { pendingCalls, utcDay } from '../lib/apiUsage.js';
 import { toEtClock } from '../lib/marketCalendar.js';
 import { countRows, isSupabaseAdminConfigured, selectRows } from '../lib/supabaseRest.js';
-import { isCollectorEnabled } from '../collector/index.js';
+import { hasSignaKey, isCollectorEnabled } from '../collector/index.js';
 import { activeSymbols } from '../collector/jobs.js';
-import { JOB_NAMES, estimatedSignaCallsPerDay, jobSlots } from '../collector/schedule.js';
+import { JOB_NAMES, estimatedSignaCallsPerDay, jobSlots, jobState } from '../collector/schedule.js';
 import { scannerConfig } from '../collector/scanner.js';
 
 const router = Router();
@@ -54,9 +54,10 @@ router.get('/collector/status', async (_req, res) => {
     ]);
 
     const today = toEtClock(new Date()).date;
+    const signa = hasSignaKey();
     const jobs = JOB_NAMES.map(job => {
       const last = runs.find(r => r.job === job) ?? null;
-      return { job, slotsEt: jobSlots(job, today).map(fmtSlot), lastRun: last };
+      return { job, state: jobState(job, signa), slotsEt: jobSlots(job, today).map(fmtSlot), lastRun: last };
     });
 
     const byDate = new Map<string, { trade_date: string; rows: number; calls: number; errors: number }>();
@@ -79,7 +80,7 @@ router.get('/collector/status', async (_req, res) => {
         signaToday,
         limit: Number(process.env.SIGNA_DAILY_LIMIT ?? 1000),
         reserve: Number(process.env.SIGNA_RESERVE_CALLS ?? 200),
-        collectorEstimatePerDay: estimatedSignaCallsPerDay(symbols.length, scannerConfig().dpLookupsPerRun),
+        collectorEstimatePerDay: signa ? estimatedSignaCallsPerDay(symbols.length, scannerConfig().dpLookupsPerRun) : 0,
         history: usage.filter(u => u.source === 'signa').map(u => ({ day: u.day, calls: u.calls })).reverse(),
       },
       jobs,

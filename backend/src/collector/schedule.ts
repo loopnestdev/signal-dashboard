@@ -5,7 +5,6 @@ export type JobName =
   | 'darkpool'       // per-symbol dark pool prints - every 30 min in session
   | 'flow-alerts'    // per-symbol UW flow alerts - hourly, since active names hit the 50-alert cap
   | 'curated-flow'   // market-wide curated flow, filtered to the universe
-  | 'option-chain'   // Cboe delayed option quotes after the close (no Signa calls)
   | 'gex'            // per-symbol GEX after the close
   | 'rollup'         // dp_daily rollup + raw print pruning (no API calls)
   | 'raw-flow'       // market-wide large prints (scanner discovery feed)
@@ -17,8 +16,28 @@ export type JobName =
 
 export const JOB_NAMES: JobName[] = [
   'signals', 'signa-scan', 'raw-flow', 'darkpool', 'flow-alerts', 'curated-flow',
-  'scanner', 'option-chain', 'gex', 'rollup', 'earnings', 'fundamentals', 'leaps',
+  'scanner', 'gex', 'rollup', 'earnings', 'fundamentals', 'leaps',
 ];
+
+// Jobs that read Signa data (the rollup and scanner work on Signa prints and flow), so they only run with SIGNA_API_KEY.
+export const SIGNA_JOBS: ReadonlySet<JobName> = new Set<JobName>([
+  'signals', 'signa-scan', 'raw-flow', 'darkpool', 'flow-alerts', 'curated-flow', 'scanner', 'gex', 'rollup',
+]);
+
+// Not scheduled (manual runs still work): the LEAPS screen needs option quotes and Cboe has refused them since 2026-11-20.
+export const PAUSED_JOBS: ReadonlySet<JobName> = new Set<JobName>(['leaps']);
+
+export type JobState = 'scheduled' | 'paused' | 'needs-signa';
+
+export function jobState(job: JobName, hasSignaKey: boolean): JobState {
+  if (PAUSED_JOBS.has(job)) return 'paused';
+  if (SIGNA_JOBS.has(job) && !hasSignaKey) return 'needs-signa';
+  return 'scheduled';
+}
+
+export function scheduledJobs(hasSignaKey: boolean): JobName[] {
+  return JOB_NAMES.filter(job => jobState(job, hasSignaKey) === 'scheduled');
+}
 
 // Signa calls per run: per-symbol jobs scale with the universe, market-wide jobs cost a fixed count,
 // and the scanner spends up to SCANNER_DP_LOOKUPS dark pool calls on untracked candidates.
@@ -27,7 +46,6 @@ export const SIGNA_CALLS_PER_RUN: Record<JobName, 'per-symbol' | 'scanner' | num
   darkpool: 'per-symbol',
   'flow-alerts': 'per-symbol',
   'curated-flow': 1,
-  'option-chain': 0,
   gex: 'per-symbol',
   rollup: 0,
   'raw-flow': 1,
@@ -55,8 +73,6 @@ export function jobSlots(job: JobName, date: string): number[] {
     case 'darkpool':     return inSession(Array.from({ length: 13 }, (_, i) => hm(10, 5) + i * 30));
     case 'flow-alerts':  return [...inSession([hm(10, 35), hm(11, 35), hm(12, 35), hm(13, 35), hm(14, 35), hm(15, 35)]), close + 10];
     case 'curated-flow': return [...inSession([hm(10, 30), hm(12, 30), hm(14, 30)]), close + 10];
-    // Cboe quotes are ~15 min delayed, so close+25 captures the closing market.
-    case 'option-chain': return [close + 25];
     case 'gex':          return [close + 20];
     case 'rollup':       return [close + 40];
     // After the dark pool rollup, so the Signa confirmation sees today's dp_daily.
@@ -78,10 +94,10 @@ export interface DueJob {
   key: string;
 }
 
-export function dueJobs(date: string, minute: number, alreadyRan: Set<string>): DueJob[] {
+export function dueJobs(date: string, minute: number, alreadyRan: Set<string>, jobs: JobName[] = JOB_NAMES): DueJob[] {
   if (!isTradingDay(date)) return [];
   const due: DueJob[] = [];
-  for (const job of JOB_NAMES) {
+  for (const job of jobs) {
     for (const slot of jobSlots(job, date)) {
       const key = `${job}@${date}@${slot}`;
       if (minute >= slot && minute < slot + SLOT_GRACE_MINUTES && !alreadyRan.has(key)) {

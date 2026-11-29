@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dueJobs, estimatedSignaCallsPerDay, jobSlots, SLOT_GRACE_MINUTES } from '../../collector/schedule.js';
+import { dueJobs, estimatedSignaCallsPerDay, jobSlots, jobState, scheduledJobs, SLOT_GRACE_MINUTES } from '../../collector/schedule.js';
 import { closeMinuteFor, etDateOf, isTradingDay, toEtClock } from '../../lib/marketCalendar.js';
 
 const hm = (h: number, m: number) => h * 60 + m;
@@ -39,7 +39,7 @@ describe('jobSlots', () => {
   it('shifts close-relative jobs and drops after-close session slots on early-close days', () => {
     expect(jobSlots('darkpool', '2026-11-27')).toEqual([hm(10, 5), hm(10, 35), hm(11, 5), hm(11, 35), hm(12, 5), hm(12, 35), hm(13, 5)]);
     expect(jobSlots('gex', '2026-11-27')).toEqual([hm(13, 20)]);
-    expect(jobSlots('option-chain', '2026-11-27')).toEqual([hm(13, 25)]);
+    expect(jobSlots('leaps', '2026-11-27')).toEqual([hm(13, 45)]);
     expect(jobSlots('flow-alerts', '2026-11-27')).toEqual([hm(10, 35), hm(11, 35), hm(12, 35), hm(13, 10)]);
   });
 
@@ -92,5 +92,31 @@ describe('estimatedSignaCallsPerDay', () => {
     expect(jobSlots('raw-flow', '2026-10-05')).toEqual([hm(10, 15), hm(11, 15), hm(12, 15), hm(13, 15), hm(14, 15), hm(15, 15), hm(16, 5)]);
     expect(jobSlots('scanner', '2026-10-05')).toEqual([hm(11, 45), hm(14, 45), hm(16, 30)]);
     expect(jobSlots('signa-scan', '2026-10-05')).toEqual([hm(9, 15)]);
+  });
+});
+
+describe('scheduledJobs', () => {
+  it('runs only the free jobs without a Signa key', () => {
+    expect(scheduledJobs(false).sort()).toEqual(['earnings', 'fundamentals']);
+  });
+
+  it('adds every Signa job with a key but never the paused LEAPS screen', () => {
+    const jobs = scheduledJobs(true);
+    expect(jobs).toContain('darkpool');
+    expect(jobs).toContain('rollup');
+    expect(jobs).toContain('scanner');
+    expect(jobs).not.toContain('leaps');
+    expect(jobs).toHaveLength(11);
+  });
+
+  it('labels why a job is not scheduled', () => {
+    expect(jobState('leaps', true)).toBe('paused');
+    expect(jobState('gex', false)).toBe('needs-signa');
+    expect(jobState('earnings', false)).toBe('scheduled');
+  });
+
+  it('limits dueJobs to the jobs passed in', () => {
+    expect(dueJobs('2026-10-05', hm(16, 22), new Set(), scheduledJobs(false))).toEqual([]);
+    expect(dueJobs('2026-10-05', hm(8, 31), new Set(), scheduledJobs(false)).map(d => d.job)).toEqual(['earnings']);
   });
 });

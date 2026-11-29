@@ -200,7 +200,7 @@ export interface CollectorStatus {
     collectorEstimatePerDay: number;
     history: Array<{ day: string; calls: number }>;
   };
-  jobs: Array<{ job: string; slotsEt: string[]; lastRun: CollectorRun | null }>;
+  jobs: Array<{ job: string; state: 'scheduled' | 'paused' | 'needs-signa'; slotsEt: string[]; lastRun: CollectorRun | null }>;
   datasets: Array<{ table: string; label: string; rows: number | null }>;
   daily: Array<{ trade_date: string; rows: number; calls: number; errors: number }>;
   recentErrors: CollectorRun[];

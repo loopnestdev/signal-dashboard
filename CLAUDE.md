@@ -40,30 +40,21 @@ signal-dashboard/
 |   |   |   +-- AdminPanel.tsx         # Admin: pending access requests + approve button
 |   |   |   +-- AlertBanner.tsx        # FOMC / VIX spike alerts
 |   |   |   +-- AuthButton.tsx         # Google sign-in / sign-out pill + pending badge
-|   |   |   +-- DataCollectionView.tsx # Data Collection view: collector jobs, API usage, stored history
-|   |   |   +-- FlowScannerView.tsx    # Flow Scanner view: Radon-scored candidates, promoted names, Signa scan cross-check
-|   |   |   +-- DarkPoolView.tsx       # Dark Pool view: Radon-scored off-exchange block prints
-|   |   |   +-- FlowDirectionChart.tsx # Mini SVG arrow + full Recharts chart (Options tab)
+|   |   |   +-- DataCollectionView.tsx # Data Collection view: collector jobs (scheduled / paused / needs Signa key), API usage, stored history
 |   |   |   +-- FundamentalsPanel.tsx  # Fundamentals section (valuation/growth/margins)
 |   |   |   +-- FundamentalsView.tsx   # Fundamentals view: tabs Operating leverage / Free cash flow for moat-finder tickers, sync buttons (admin)
 |   |   |   +-- InfoTip.tsx            # "?" tooltip badge (hover + tap, portal-rendered) for headers and card titles
-|   |   |   +-- GammaView.tsx          # Gamma/GEX view: SPY/QQQ/IWM cards with flip level/walls
-|   |   |   +-- MarketScanView.tsx     # Market Scanner view: Signa 30-model ranked setups
 |   |   |   +-- PlaybookView.tsx       # Playbook view: static strategy reference (GEX, Radon, combined read)
 |   |   |   +-- LeapsView.tsx          # LEAPS view: market state, proposed contracts + break-even / +100% levels per book, paper positions, backtest (admin run)
-|   |   |   +-- SettingsView.tsx       # Settings view: paper sizing/limits/costs, live risk preview, AI provider
-|   |   |   +-- PerformanceView.tsx    # Performance view: saved replays per book, equity vs SPY, go-live checklist, trades, skips, Run replay (admin)
+|   |   |   +-- SettingsView.tsx       # Settings view: LEAPS starting balance, AI provider (paper-book sizing stays in signal.app_settings, no longer shown)
 |   |   |   +-- MoatPanel.tsx          # Moat research: peer chart (Recharts), table, scenarios
-|   |   |   +-- OptionsFlowView.tsx    # Options Flow view: market-wide unusual flow feed
 |   |   |   +-- ScoringBreakdown.tsx   # (legacy - not used in layout, kept for reference)
 |   |   |   +-- SectorHeatmap.tsx      # Sectors + accordion sub-sectors (incl. TAN, FCG)
-|   |   |   +-- SignaCard.tsx          # Signa.ai signal: entry/stop/target/triggers
 |   |   |   +-- Skeleton.tsx           # Loading shimmer skeletons
-|   |   |   +-- StockPanel.tsx         # Stock header + tab bar (Signal/Technical/Options/Fundamentals/Moat)
+|   |   |   +-- StockPanel.tsx         # Stock header + tab bar (Technical/Moat/Fundamentals)
 |   |   |   +-- StockSearch.tsx        # (legacy - superseded by Sidebar/Topnav, kept for reference)
 |   |   |   +-- TerminalAnalysis.tsx   # Structured AI market analysis
 |   |   |   +-- TickerBar.tsx          # Scrolling live ticker
-|   |   |   +-- UnusualFlowSection.tsx # Unusual flow events: scored rows, backtest strip (Options tab)
 |   |   +-- hooks/
 |   |   |   +-- useAuth.ts             # Supabase session state + Google OAuth
 |   |   |   +-- useMarketData.ts       # 45s polling + secondsAgo counter
@@ -74,11 +65,11 @@ signal-dashboard/
 |   |   +-- lib/
 |   |   |   +-- api.ts                 # fetch wrappers for backend routes
 |   |   |   +-- colors.ts              # CSS custom property design tokens
-|   |   |   +-- priceLevels.ts         # validatePriceLevels() - stop/target directional validation
-|   |   |   +-- risk.ts                # riskPerTrade() mirror for the Settings live preview
+|   |   |   +-- priceLevels.ts         # validatePriceLevels() - stop/target directional validation (no UI user since SignaCard was removed)
+|   |   |   +-- risk.ts                # riskPerTrade() mirror (Settings preview removed in 1.14.0; kept with its tests)
 |   |   |   +-- fundamentals.ts        # fmtMoney/fmtRatioPct/fmtMargin, sortLeverage() / sortFcf() / growingFcf() for the two tables
 |   |   |   +-- leaps.ts               # pctTo/fmtLevel, fmtCap, sortScreen, positionReturnPct, positionStatus, mergeNamedCurves, buyAndHoldRows, indexAction
-|   |   |   +-- performance.ts         # mergeCurves() for the equity chart, describeLegs(), $/% formatters
+|   |   |   +-- performance.ts         # mergeCurves(), describeLegs(), $/% formatters (LeapsView uses the formatters)
 |   |   |   +-- stockApi.ts            # Stock-specific API client
 |   |   |   +-- supabase.ts            # Typed Supabase client (null when unconfigured)
 |   |   +-- types/
@@ -97,21 +88,17 @@ signal-dashboard/
 |   |   |   +-- market.ts              # GET /api/market-data, POST /api/refresh
 |   |   |   +-- moat.ts                # GET /api/moat/:ticker - Supabase moat schema proxy
 |   |   |   +-- stock.ts               # GET /api/stock/:symbol
-|   |   |   +-- unusualFlow.ts         # GET /api/unusual-flow?ticker=AAPL
 |   |   |   +-- collector.ts           # GET /api/collector/status
-|   |   |   +-- scanner.ts             # GET /api/scanner?date=YYYY-MM-DD
 |   |   |   +-- settings.ts            # GET /api/settings, PUT /api/settings (admin)
 |   |   |   +-- fundamentals.ts        # GET /api/fundamentals/leverage, POST /api/fundamentals/sync (admin)
-|   |   |   +-- backtest.ts            # GET /api/backtest/runs[/:id], POST /api/backtest/run + DELETE /api/backtest/runs/:id (admin)
 |   |   +-- collector/
-|   |   |   +-- index.ts               # startCollector(): 30s ET-clock tick, runs due jobs sequentially
-|   |   |   +-- schedule.ts            # Job slots (ET), dueJobs(), Signa call estimate
+|   |   |   +-- index.ts               # startCollector(): 30s ET-clock tick, runs due scheduled jobs sequentially (no Signa key needed)
+|   |   |   +-- schedule.ts            # Job slots (ET), SIGNA_JOBS / PAUSED_JOBS, jobState(), scheduledJobs(), dueJobs(), Signa call estimate
 |   |   |   +-- jobs.ts                # runJob(): budget guard, per-symbol Signa MCP pulls, collector_runs log
 |   |   |   +-- parsers.ts             # Pure payload --> row transforms (dark pool, flow, curated, GEX, signal, option chain, raw flow, Signa scan)
 |   |   |   +-- scanner.ts             # Pure Radon discover.py port: aggregate, dark pool analysis, score, filters, promotions
-|   |   |   +-- cboeOptions.ts         # Cboe delayed option chain (primary option quotes source)
+|   |   |   +-- cboeOptions.ts         # Cboe delayed option chain (LEAPS screen; Cboe refuses requests since 2026-11-20)
 |   |   |   +-- nasdaqEarnings.ts      # Nasdaq earnings calendar (one request per date)
-|   |   |   +-- yahooOptions.ts        # Yahoo v7 option chain (cookie + crumb) - fallback only
 |   |   |   +-- cli.ts                 # npm run collect -- <job> [date]
 |   |   +-- backtest/
 |   |   |   +-- types.ts               # DayData, MarketData, Position, ClosedTrade, EquityPoint
@@ -125,7 +112,7 @@ signal-dashboard/
 |   |   |   +-- store.ts               # saveRun() -> backtest_runs / backtest_trades / backtest_equity
 |   |   |   +-- report.ts              # Pure: parseRunRequest, barsRangeFor, benchmarkCurve (SPY same start), latestRunSet
 |   |   |   +-- flowStudy.ts           # Pure: call-heavy / put-heavy flow days vs forward returns (1/5/10/20 sessions) vs all flow days
-|   |   |   +-- runner.ts              # replay() shared by CLI + API; one background replay job at a time
+|   |   |   +-- runner.ts              # replay() for the CLI
 |   |   |   +-- cli.ts                 # npm run backtest -- --from --to [--book] [--save] [--trades]
 |   |   +-- fundamentals/
 |   |   |   +-- secClient.ts           # SEC EDGAR fetches (ticker map, submissions, companyfacts) through one ~4 req/s queue, SEC_USER_AGENT
@@ -298,7 +285,7 @@ Helper functions:
 - No external UI component libraries
 - No comments unless the WHY is non-obvious
 - **Layout shell:** `App.tsx` uses a flexbox shell (`div.app-shell`) with a sticky 220px `Sidebar` (`div.app-sidebar`) and a `div.app-main` (`flex: 1`). The topnav is `div.app-topnav` (sticky, `z-index: 30`). Content lives in `div.app-content`. All layout classes are in `index.css`. On mobile (`<=768px`) the sidebar becomes `position: fixed` and slides in via `.mobile-open` class; a `.sidebar-overlay` backdrop handles dismiss-on-tap.
-- **View routing:** `View` type is exported from `Sidebar.tsx` and imported by `App.tsx` (single source). `activeView` state in App controls what renders in `.app-content`: `'dashboard'` --> stock panels (tabs: Signal / Technical / Options / Fundamentals / Moat); `'market'` --> `TerminalAnalysis`; `'sector-map'` --> `SectorHeatmap`; `'options-flow'` --> `OptionsFlowView`; `'dark-pool'` --> `DarkPoolView`; `'gamma'` --> `GammaView`; `'market-scan'` --> `MarketScanView`; `'playbook'` --> `PlaybookView` (static strategy reference, no data deps); `'flow-scanner'` --> `FlowScannerView`; `'fundamentals'` --> `FundamentalsView` (receives `canSync = !supabaseEnabled || isAdmin`); `'leaps'` --> `LeapsView` (receives `canRun = !supabaseEnabled || isAdmin`); `'data-collection'` --> `DataCollectionView` (collector health); `'performance'` --> `PerformanceView` (receives `canRun = !supabaseEnabled || isAdmin`); `'settings'` --> `SettingsView` (receives `canEdit = !supabaseEnabled || isAdmin`). All intelligence views pass `onAnalyze` that loads the ticker and switches to `'dashboard'`. No SOON items remain in the sidebar.
+- **View routing:** `View` type is exported from `Sidebar.tsx` and imported by `App.tsx` (single source). `activeView` state in App controls what renders in `.app-content`: `'dashboard'` --> stock panels (tabs: Technical / Moat / Fundamentals); `'market'` --> `TerminalAnalysis`; `'sector-map'` --> `SectorHeatmap`; `'fundamentals'` --> `FundamentalsView` (receives `canSync = !supabaseEnabled || isAdmin`); `'leaps'` --> `LeapsView` (receives `canRun = !supabaseEnabled || isAdmin`); `'playbook'` --> `PlaybookView` (static strategy reference, no data deps); `'data-collection'` --> `DataCollectionView` (collector health); `'settings'` --> `SettingsView` (receives `canEdit = !supabaseEnabled || isAdmin`). Views that list tickers pass `onAnalyze`, which loads the ticker and switches to `'dashboard'`. The Signa views (Options Flow, Gamma / GEX, Dark Pool, Market Scanner, Flow Scanner) and Performance were removed in 1.14.0 after the 2026-11-29 review found no edge over free data; their backend routes went with them, the pure modules and tests stayed.
 - **Mobile responsiveness:** fixed-width grids that overflow on small screens use `overflowX: 'auto'` scroll containers + `minWidth` on inner content. Layouts that should *reflow* (e.g. multi-column --> single-column) use CSS classes in `index.css` with `@media (max-width: 768px)` breakpoints (e.g. `.fib-grid`). Never add per-component dark-mode or responsive code - use CSS classes instead.
 
 ### API Routes
@@ -307,15 +294,8 @@ Helper functions:
 - `POST /api/refresh` - invalidate cache
 - `GET /api/stock/:symbol` - individual stock signal (Signa.ai + Yahoo Finance)
 - `GET /api/moat/:ticker` - proxy to Supabase `moat` schema; returns 503 if `SUPABASE_URL`/`SUPABASE_ANON_KEY` not set, 404 if ticker not found. Note: `useMoatData` queries Supabase directly from the browser (not via this route), so Railway Supabase vars are optional.
-- `GET /api/unusual-flow?ticker=AAPL` - AI-curated high-conviction options events (Signa `get_curated_flow` via MCP Streamable HTTP), scored with Radon-adapted confluence algorithm. Returns `{ events: ScoredFlowEvent[], summary: FlowSummary | null }`. Requires `SIGNA_API_KEY`; returns empty events array when key is absent. 5 min cache.
-- `GET /api/options-flow` - market-wide unusual options flow (Signa `get_options_flow` MCP, no ticker required). Returns `{ flow: MarketFlowItem[] }`. 2 min cache.
-- `GET /api/dark-pool` - market-wide dark pool prints (Signa `get_dark_pool` MCP), Radon-scored by NBBO positioning. Returns `{ prints: DpPrint[] }`. 2 min cache.
-- `GET /api/gamma-gex` - GEX data for SPY, QQQ, IWM in parallel (Signa `get_gex` MCP). Returns `{ spy, qqq, iwm }`. 15 min cache. Call/put walls derived from levels if not in response.
-- `GET /api/market-scan?direction=bullish|bearish` - ranked market setups from Signa `scan_symbols` MCP. Returns `{ results: ScanItem[], count }`. 5 min cache.
 - `GET /api/collector/status` - collector health: enabled flag, symbols, Signa usage today vs limit, job schedule + last run, table row counts, daily rows. 60s cache. 503 when service role key or migration is missing.
-- `GET /api/scanner?date=YYYY-MM-DD` - Flow Scanner payload for a session (default: latest scanned): candidates sorted by score, active core + scanner-promoted symbols, Signa scan top lists, scanner thresholds. 60s cache.
 - `GET /api/settings` - trading settings (+ defaults, rules version, which AI keys are set, risk-per-trade preview). `PUT /api/settings` - validated save; requires `Authorization: Bearer <Supabase access token>` of an `is_admin` user (loopback requests without a token are allowed only when not on Railway). Settings live in `signal.app_settings` (key `trading`).
-- `GET /api/backtest/runs` - last 60 saved replays (header + summary, newest first), `latest` (ids of the newest run per book sharing the newest range + rules version), the current replay `job`, `dataFrom` (first `signal_snapshots` date), `lastSession` (newest session with complete data: today from close+30 ET, else the previous trading day - `lastCompleteSession`; also the latest allowed replay end). `GET /api/backtest/runs/:id` - run + trades + equity + `benchmark` (SPY scaled to the starting balance on each equity date). `POST /api/backtest/run` `{from, to, books?}` (admin) - starts a background replay with the saved settings and saves each book (202; 409 while one runs; max one year, not in the future). `DELETE /api/backtest/runs/:id` (admin) - cascades to trades and equity. `GET /api/backtest/flow-study?share=0.75&minPremium=1000000` - flow study over `signal.flow_daily` (view, migration `20261008_flow_daily.sql`) + Yahoo daily bars, cached 15 min per parameter set. 503 without the service role key or migration.
 - `GET /api/fundamentals/leverage` - serves both Fundamentals tabs: operating leverage `rows` and free cash flow `fcf` rows for eligible moat-finder tickers (from `sec_quarters`), both with live `marketCap` and TTM `fcfYield`, skipped tickers with reasons, current sync job; starts a background `'new'` sync when moat-finder has unclassified tickers (2 min cooldown). `POST /api/fundamentals/sync` `{mode: 'daily'|'full'}` (admin) - 202; 409 while a sync runs. 503 without the service role key or migration `20261021_sec_fundamentals.sql`.
 - `GET /api/leaps` - latest LEAPS screen (`leaps_market` + `leaps_screen` rows with per-book contracts and price levels), paper positions with levels from their fill, per-book cash/equity. `GET /api/leaps/runs` - last 60 LEAPS backtests, `latest` set (one per book, same range + rules version), running `job`, `lastSession`, `defaultFrom` (10 years back). `GET /api/leaps/runs/:id` - run + trades + equity + SPY `benchmark`. `POST /api/leaps/run` `{from, to}` (admin, 202, 409 while running, from 2012). `DELETE /api/leaps/runs/:id` (admin). 503 without the service role key or migration `20261025_leaps.sql`.
 - `GET /health` - health check
@@ -325,13 +305,14 @@ Helper functions:
 Records history that Signa cannot serve retroactively, so Radon-style strategies can be backtested later. Signa only returns live/latest data for flow, dark pool and GEX; **a missed slot cannot be back-filled.**
 
 - **Universe:** `signal.tracked_symbols` (active rows). `source='core'` never expires: SPY, QQQ, IWM, SMH, MU, AMZN, SPCX, AAPL, NVDA, META, GOOGL, AVGO, MSFT, TSLA. `source='scanner'` rows are added/renewed/expired by the Flow Scanner. Not tied to the user's watchlist.
-- **Schedule (ET, NYSE trading days, `schedule.ts`):** SEC fundamentals 07:00 (see Fundamentals below, no Signa calls); earnings calendar 08:30 (next 30 calendar days, ~22 Nasdaq requests, no Signa calls); signals 09:00; Signa scan 09:15 (top 100 bullish + 100 bearish, 2 calls - also the input for a future shares-only "Signa top picks" backtest); raw flow hourly 10:15-15:15 + close+5; scanner 11:45, 14:45, close+30; dark pool every 30 min 10:05-16:05; flow alerts hourly 10:35-15:35 + close+10 (active names hit Signa's 50-alert cap); curated flow 10:30, 12:30, 14:30, close+10; Cboe option chain close+25; GEX close+20; dark pool rollup close+40; LEAPS screen + paper books close+45 (no Signa calls). Close-relative slots follow early closes.
+- **Schedule (ET, NYSE trading days, `schedule.ts`):** SEC fundamentals 07:00 (see Fundamentals below, no Signa calls); earnings calendar 08:30 (next 30 calendar days, ~22 Nasdaq requests, no Signa calls); signals 09:00; Signa scan 09:15 (top 100 bullish + 100 bearish, 2 calls - also the input for a future shares-only "Signa top picks" backtest); raw flow hourly 10:15-15:15 + close+5; scanner 11:45, 14:45, close+30; dark pool every 30 min 10:05-16:05; flow alerts hourly 10:35-15:35 + close+10 (active names hit Signa's 50-alert cap); curated flow 10:30, 12:30, 14:30, close+10; GEX close+20; dark pool rollup close+40; LEAPS screen + paper books close+45 (no Signa calls, **paused**). Close-relative slots follow early closes. The option-chain job (Cboe, close+25) was removed in 1.14.0.
+- **Job states (`jobState()`):** jobs in `SIGNA_JOBS` (everything that calls Signa or works on Signa data, incl. `scanner` and `rollup`) run only while `SIGNA_API_KEY` is set (`needs-signa` otherwise); jobs in `PAUSED_JOBS` (`leaps`, since Cboe refuses requests from 2026-11-20) are never scheduled but still run via the CLI. Without a Signa key the collector runs only `fundamentals` and `earnings`.
 - **Budget:** about `symbols x 22 + 13 + 3 x SCANNER_DP_LOOKUPS` Signa calls per trading day (14 core + 12 promoted = 615). Every Signa request goes through `signaFetch()` (`lib/apiUsage.ts`), which counts it and flushes to `signal.api_usage` every 5 min. `runJob()` skips a Signa job when `used + planned > SIGNA_DAILY_LIMIT - SIGNA_RESERVE_CALLS`.
 - **Dark pool:** Signa returns at most 50 latest prints per call, so 30-minute pulls are a *sample* (13 snapshots/day), not the full tape Radon uses with direct UW access. Side classification matches Radon `analyze_darkpool` (price >= NBBO mid = buy). Raw prints are kept 60 days; `signal.rollup_dp_daily()` keeps permanent daily aggregates in `dp_daily`. Signa API change (2026-10): `volume` becomes the print's own size (deprecated) and `day_volume` the running day total, so the parser reads `day_volume` when present and `volume` only on older payloads; `is_ext_hours` is stored (migration `20261026_dp_ext_hours.sql`) only when the payload carries it; `notional` backs up `premium`.
 - **Signa dark pool coverage is thin:** a 50-print pull spans only minutes of tape for liquid names (often after-hours); treat `dp_daily` as a noisy estimate.
 - **GEX:** a payload whose `snapshot.session_date` is not the job's trade date is refused (counted as a failed symbol) so a stale session is never stored under today's date. Call `get_gex` without strike filters - Signa computes flip/walls inside the filtered range, so filtered calls return wrong levels. Stored strikes are summed across expiries and limited to +/-30% of spot.
-- **Option quotes:** Cboe delayed chain (`collector/cboeOptions.ts`, `https://cdn-api.cboe.com/api/global/delayed_quotes/options/<SYM>.json`, free, ~15 min delayed, one request per symbol, Greeks included) at close+25. Two expiries nearest 30 and 60 DTE (21-75 DTE window), strikes within +/-15% of spot, plus the symbol's `iv30` into `iv_daily`. Yahoo v7 (cookie + crumb) is only a per-symbol fallback: it returns 429 on Railway's shared IPs. Needed later to price paper trades; uses no Signa calls.
-- **Enable:** `COLLECTOR_ENABLED=true` + `SUPABASE_SERVICE_ROLE_KEY` + `SIGNA_API_KEY`. Leave it off locally so two collectors don't double the quota. Manual run: `cd backend && npm run collect -- <job> [YYYY-MM-DD]`.
+- **Option quotes (retired 1.14.0):** `option_quotes` / `iv_daily` hold the swing-window history (Cboe delayed chain, 2026-10-06 -> 2026-11-19). The job and the Yahoo v7 fallback were removed; Cboe (`collector/cboeOptions.ts`) now returns 403 without a cboe.com Referer, so a new legitimate quote source (e.g. Moomoo OpenAPI) is needed before LEAPS resumes.
+- **Enable:** `COLLECTOR_ENABLED=true` + `SUPABASE_SERVICE_ROLE_KEY` (`SIGNA_API_KEY` optional, adds the Signa jobs). Leave it off locally so two collectors don't double the quota. Manual run: `cd backend && npm run collect -- <job> [YYYY-MM-DD]`.
 - **Flow Scanner (`collector/scanner.ts`, port of Radon `scripts/discover.py`):**
   - Feed: `get_raw_flow` (UW executions >= $250k stored in `raw_flow`); scoring uses prints >= `SCANNER_MIN_PREMIUM` ($500k) with >= `SCANNER_MIN_DTE` (7) days to expiry - 0DTE flow is ignored for a swing horizon
   - Per symbol: call/put print counts (bias = 1.5x rule), sweeps, avg vol/OI, total premium, max OI, latest price
@@ -382,7 +363,7 @@ Rules: `docs/leaps-rules.md` v1.3; every threshold in `backend/src/leaps/rules.t
 - **Earnings:** entries blocked when a report is today or within 10 trading days; exits decided so the fill lands on the last close before the report (rules v1.1: after-hours -> that day; pre-market or unknown -> previous session). Book C holds instead if up >= 2R, moving the stop to entry. Each earnings exit spawns a shadow twin (no cash, no limits) whose result is stored as `shadowPnl`.
 - **Data hygiene:** signal snapshots captured before their own session (manual test runs) are ignored.
 - **Persistence:** `--save` writes `backtest_runs` (settings + summary + skips + open positions), `backtest_trades`, `backtest_equity` (migration `20261007_backtest_runs.sql`).
-- **Performance page (step 4):** `PerformanceView` reads those tables through `/api/backtest/*`. Admins start replays from the page; the API runs one job at a time in memory (lost on a restart - just run again) and the page polls every 4s while it runs. The page also hosts the **flow study** (`flowStudy.ts`): each tracked ticker-day with >= $1M flow-alert premium is call-heavy (calls >= 75% of premium), put-heavy (<= 25%) or mixed; "surge" = total premium >= 2x the ticker's median of its previous 20 flow days (needs 5+). Reports mean forward return, % up and difference vs all flow days per horizon; groups under 30 cases are shown faded. Daily bars use a Yahoo range long enough for the replay start plus the ATR lookback (`barsRangeFor`).
+- **Performance page:** removed in 1.14.0 with `/api/backtest/*`. Replays still run from the CLI (`npm run backtest -- --trades`) and saved runs stay in the tables. `flowStudy.ts` (call-heavy / put-heavy flow days vs forward returns) is kept as a tested pure module with no route. 2026-11-29 result over 2026-10-05 -> 11-27: Book A -33%, Book B no trades, Book C -7.7% vs SPY -6%.
 
 ### Signa MCP Streamable HTTP
 
@@ -449,7 +430,7 @@ cd frontend && npm run build
 Run the test suite to catch regressions before committing:
 
 ```bash
-cd backend && npm test          # 485 tests - one-shot
+cd backend && npm test          # 489 tests - one-shot
 cd frontend && npm test         # 96 tests  - one-shot
 
 cd backend && npm run test:watch   # watch mode
@@ -473,7 +454,7 @@ cd frontend && npm run test:watch  # watch mode
 | `frontend/src/__tests__/hooks/useWatchlist.supabase.test.ts` | `useWatchlist` Supabase-mode path - all mutations write to localStorage (dual persistence), in-memory state correct immediately |
 | `backend/src/__tests__/services/flowScoring.test.ts` | `scoreFlowEvent`: all Radon-adapted scoring branches (CALL/PUT base, sentiment, sweep multiplier, vol/OI bonus, confirms/contradicts signal, mega premium, gamma pin, negative GEX amplifier, combined stacking, +/-2 boundary, field preservation); `summarizeFlow`: direction counts, premium totals, avg conviction, market bias tie-breaking |
 | `backend/src/__tests__/collector/parsers.test.ts` | Collector row transforms: dark pool side classification (Radon mid rule), day_volume vs per-print volume + ext-hours flag, GEX snapshot session date, ET trade dates, dedupe, flow-alert stable ids, curated universe filter, GEX strike aggregation + band, signal field extraction, swing expiry selection (30/60 + monthlies), monthly expiry detection, option chain band filter, OCC symbol decoding, Cboe chain selection + Greeks + IV30, Nasdaq earnings rows (timing, EPS parsing, dedupe), earnings lookahead window |
-| `backend/src/__tests__/collector/schedule.test.ts` | ET clock across DST, NYSE holidays/early closes, job slots, `dueJobs` grace window, Signa daily call estimate |
+| `backend/src/__tests__/collector/schedule.test.ts` | ET clock across DST, NYSE holidays/early closes, job slots, `dueJobs` grace window and job list, `scheduledJobs` / `jobState` (free jobs only without a Signa key, paused LEAPS), Signa daily call estimate |
 | `backend/src/__tests__/collector/scanner.test.ts` | Radon discover port: config defaults, flow aggregation (premium/DTE floors), 1.5x bias rule, dark pool day/multi-day analysis + sustained days, vol/OI scale, weighted score, confluence, reject reasons, promotion cap/expiry/renewal, trading-day lookback, raw flow + Signa scan parsers |
 | `backend/src/__tests__/lib/settings.test.ts` | `riskPerTrade` (fixed $1,000 band, 2.5% above $40k with no jump, 10% cap below $10k), `validateSettings` (defaults merge, every-error reporting, Kelly <= 0.5, integer fields, risk <= balance, no default mutation), `isLoopback` |
 | `frontend/src/__tests__/lib/risk.test.ts` | Frontend `riskPerTrade` mirror matches the backend at preview balances; NaN handling for half-typed fields |

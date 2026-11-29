@@ -12,19 +12,11 @@ import { TerminalAnalysis } from './components/TerminalAnalysis';
 import { AdminPanel } from './components/AdminPanel';
 import { StockPanel } from './components/StockPanel';
 import type { StockTab } from './components/StockPanel';
-import { UnusualFlowSection } from './components/UnusualFlowSection';
-import { GexPanel } from './components/GexPanel';
 import { FundamentalsPanel } from './components/FundamentalsPanel';
 import { MoatPanel } from './components/MoatPanel';
-import { OptionsFlowView } from './components/OptionsFlowView';
-import { DarkPoolView } from './components/DarkPoolView';
-import { GammaView } from './components/GammaView';
-import { MarketScanView } from './components/MarketScanView';
 import { PlaybookView } from './components/PlaybookView';
 import { DataCollectionView } from './components/DataCollectionView';
-import { FlowScannerView } from './components/FlowScannerView';
 import { SettingsView } from './components/SettingsView';
-import { PerformanceView } from './components/PerformanceView';
 import { FundamentalsView } from './components/FundamentalsView';
 import { LeapsView } from './components/LeapsView';
 import { SectorSkeleton } from './components/Skeleton';
@@ -50,10 +42,9 @@ export default function App() {
   const { dark, toggle: toggleTheme } = useTheme();
   const [activeView, setActiveView] = useState<View>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<StockTab>('signal');
+  const [activeTab, setActiveTab] = useState<StockTab>('technical');
 
-  // Reset to Signal tab whenever a new ticker is loaded
-  useEffect(() => { setActiveTab('signal'); }, [activeTicker]);
+  useEffect(() => { setActiveTab('technical'); }, [activeTicker]);
 
   // Moat research for active ticker
   const { data: moatData, loading: moatLoading } = useMoatData(activeTicker);
@@ -238,21 +229,6 @@ export default function App() {
                     onUnwatch={removeFromWatchlist}
                   />
 
-                  {activeTab === 'options' && (
-                    <div style={{
-                      background: C.canvas, border: `1px solid ${C.border}`,
-                      borderRadius: 12, boxShadow: C.s1, padding: '20px 24px',
-                    }}>
-                      {activeTicker && <UnusualFlowSection ticker={activeTicker} currentPrice={stockData?.price} />}
-                    </div>
-                  )}
-
-                  {activeTab === 'gex' && (
-                    <div style={{ background: C.canvas, border: `1px solid ${C.border}`, borderRadius: 12, boxShadow: C.s1, padding: '20px 24px' }}>
-                      {activeTicker && <GexPanel ticker={activeTicker} currentPrice={stockData?.price} />}
-                    </div>
-                  )}
-
                   {activeTab === 'fundamentals' && (
                     <FundamentalsPanel data={stockData?.fundamentals ?? null} />
                   )}
@@ -281,7 +257,7 @@ export default function App() {
                         Market Analysis
                       </h2>
                       <p style={{ fontSize: '13px', color: C.inkMute, marginTop: 4, marginBottom: 0 }}>
-                        Signa.ai · {new Date(data.timestamp).toLocaleString()}
+                        {new Date(data.timestamp).toLocaleString()}
                       </p>
                     </div>
                     <TerminalAnalysis analysis={data.analysis} timestamp={data.timestamp} />
@@ -330,31 +306,6 @@ export default function App() {
                 ) : null
               )}
 
-              {/* Options Flow view */}
-              {activeView === 'options-flow' && (
-                <OptionsFlowView onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
-              )}
-
-              {/* Dark Pool view */}
-              {activeView === 'dark-pool' && (
-                <DarkPoolView onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
-              )}
-
-              {/* Gamma / GEX view */}
-              {activeView === 'gamma' && (
-                <GammaView onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
-              )}
-
-              {/* Market Scanner view */}
-              {activeView === 'market-scan' && (
-                <MarketScanView onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
-              )}
-
-              {/* Flow Scanner view */}
-              {activeView === 'flow-scanner' && (
-                <FlowScannerView onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
-              )}
-
               {activeView === 'fundamentals' && (
                 <FundamentalsView canSync={!supabaseEnabled || isAdmin} onAnalyze={t => { loadStock(t); setActiveView('dashboard'); }} />
               )}
@@ -372,7 +323,6 @@ export default function App() {
               {/* Data Collection view */}
               {activeView === 'data-collection' && <DataCollectionView />}
 
-              {activeView === 'performance' && <PerformanceView canRun={!supabaseEnabled || isAdmin} />}
 
               {/* Footer */}
               <div style={{
@@ -381,7 +331,7 @@ export default function App() {
                 flexWrap: 'wrap', gap: 8,
               }}>
                 <span style={{ fontSize: '12px', color: C.inkMute }}>
-                  Data via Yahoo Finance · Signals via Signa.ai · Not financial advice
+                  Data via Yahoo Finance and SEC EDGAR · Not financial advice
                 </span>
                 <span style={{ fontSize: '12px', color: C.inkMute, fontFeatureSettings: '"tnum"' }}>
                   {data?.fromCache ? '⟳ cached' : '● fresh'} · {data ? new Date(data.timestamp).toLocaleTimeString() : '—'}

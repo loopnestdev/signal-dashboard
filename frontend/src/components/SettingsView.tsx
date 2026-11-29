@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { C } from '../lib/colors';
 import { fetchSettings, saveSettings, SettingsSaveError } from '../lib/api';
-import { riskPerTrade } from '../lib/risk';
 import { supabase } from '../lib/supabase';
 import type { AiProvider, SettingsResponse, TradingSettings } from '../types/market';
 import { InfoTip } from './InfoTip';
@@ -25,57 +24,6 @@ function setAt<T>(o: T, path: Path, value: unknown): T {
 
 const SECTIONS: Array<{ title: string; tip: string; fields: FieldSpec[] }> = [
   {
-    title: 'Paper accounts',
-    tip: 'Each of the three paper books (Signa + flow options, Radon options, shares) starts with this balance, so their results compare fairly.',
-    fields: [
-      { path: 'paperStartingBalance', label: 'Starting balance per book', prefix: '$', step: 1000, tip: 'Use roughly what you would really put into this strategy on Moomoo, so sizing and "too expensive" skips are realistic.' },
-    ],
-  },
-  {
-    title: 'Risk per trade (rules 1.2)',
-    tip: 'The most one trade can lose: the premium paid for an option or debit spread, or entry-to-stop distance x shares for stock.',
-    fields: [
-      { path: 'sizing.fixedRiskUsd', label: 'Fixed risk per trade', prefix: '$', step: 50, tip: 'Used while the book is below the threshold below. At $10k this is 10% per trade, falling as a percentage as the book grows.' },
-      { path: 'sizing.fixedUntilBalance', label: 'Switch to % sizing at', prefix: '$', step: 1000, tip: 'From this balance, risk becomes a percentage of the balance. At $40k, 2.5% equals $1,000, so there is no jump.' },
-      { path: 'sizing.pctAboveThreshold', label: 'Risk above threshold', suffix: '% of balance', step: 0.1, tip: "Radon's rule: 2.5% of the balance per position." },
-      { path: 'sizing.maxPctBelow', label: 'Cap if balance shrinks', suffix: '% of balance', step: 1, tip: 'If the book falls below its start, the fixed risk is cut to this % of the balance, so a losing streak does not snowball.' },
-    ],
-  },
-  {
-    title: 'Kelly sizing',
-    tip: 'After enough closed trades, size from the book\'s own win rate and payoff (Kelly criterion), never above the risk per trade above.',
-    fields: [
-      { path: 'sizing.kellyFraction', label: 'Kelly fraction', suffix: 'x Kelly', step: 0.05, tip: 'Half Kelly (0.5) is Radon\'s default; 0.25 is stricter. Full Kelly is not allowed (max 0.5).' },
-      { path: 'sizing.kellyMinTrades', label: 'Closed trades before Kelly', suffix: 'trades', step: 1, tip: 'Until a book has this many closed trades, it uses the fixed risk per trade.' },
-    ],
-  },
-  {
-    title: 'Options limits (rules 1.3)',
-    tip: 'Applied to each options book separately.',
-    fields: [
-      { path: 'optionsLimits.maxOpenTrades', label: 'Max open trades', suffix: 'trades', step: 1, tip: 'No new trade opens while this many are open; the missed signal is logged as "skipped: limit".' },
-      { path: 'optionsLimits.maxOpenRiskPct', label: 'Max total open risk', suffix: '% of balance', step: 5, tip: 'Sum of the risk of all open trades. 50% of $10k = $5,000, i.e. 5 trades at $1,000.' },
-      { path: 'optionsLimits.maxPerTicker', label: 'Max open trades per ticker', suffix: 'trades', step: 1, tip: 'Avoids stacking several trades on one stock.' },
-    ],
-  },
-  {
-    title: 'Shares book (rules 4)',
-    tip: 'Sizing for the shares-only book.',
-    fields: [
-      { path: 'shares.riskPct', label: 'Risk per trade', suffix: '% of balance', step: 0.1, tip: 'Entry-to-stop distance x shares. 1% of $10k = $100.' },
-      { path: 'shares.maxPositionPct', label: 'Max position value', suffix: '% of balance', step: 5, tip: 'Caps how much of the book one stock can take, even when the stop is tight.' },
-      { path: 'shares.maxOpenPositions', label: 'Max open positions', suffix: 'positions', step: 1, tip: 'No new position opens while this many are open.' },
-    ],
-  },
-  {
-    title: 'Costs (rules 1.5)',
-    tip: 'Charged on every paper fill so results are after costs. Set them to your actual Moomoo AU rates.',
-    fields: [
-      { path: 'costs.optionPerContract', label: 'Options commission', prefix: 'US$', suffix: 'per contract, per leg', step: 0.05, tip: 'Charged on entry and on exit, for each leg of a spread.' },
-      { path: 'costs.sharePerOrder', label: 'Shares commission', prefix: 'US$', suffix: 'per order', step: 0.5, tip: 'Charged on entry and on exit.' },
-    ],
-  },
-  {
     title: 'LEAPS books (LEAPS rules 5)',
     tip: 'The three LEAPS paper books (deep ITM, ATM, OTM) and their backtests each start with this balance. Position size, limits and exits are fixed by the LEAPS rules.',
     fields: [
@@ -92,7 +40,6 @@ const PROVIDERS: Array<{ id: AiProvider; name: string; key?: 'gemini' | 'claude'
   { id: 'none', name: 'None', note: 'Built-in template text only; no AI calls.' },
 ];
 
-const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function toForm(s: TradingSettings): Record<Path, string> {
   return Object.fromEntries(ALL_FIELDS.map(f => [f.path, String(getAt(s, f.path))]));
@@ -160,7 +107,6 @@ export function SettingsView({ canEdit, signedIn }: { canEdit: boolean; signedIn
   };
 
   const input = { width: 120, padding: '7px 10px', borderRadius: 8, border: `1px solid ${C.borderInput}`, background: C.canvas, color: C.ink, fontSize: '13px' };
-  const previewBalances = data?.riskPreview.map(p => p.balance) ?? [];
 
   return (
     <div>
@@ -168,14 +114,9 @@ export function SettingsView({ canEdit, signedIn }: { canEdit: boolean; signedIn
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: 600, color: C.ink, margin: 0, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 10 }}>
             Settings
-            {data && (
-              <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.07em', padding: '3px 9px', borderRadius: 9999, color: C.primary, background: C.primaryBg, border: `1px solid ${C.primaryBorder}` }}>
-                RULES v{data.rulesVersion} - FROZEN
-              </span>
-            )}
           </h2>
           <p style={{ fontSize: '13px', color: C.inkMute, marginTop: 3, marginBottom: 0 }}>
-            Account sizing, limits and costs for the paper books, and the AI provider for written summaries. Strategy rules are fixed in code.
+            LEAPS book balance and the AI provider for written summaries. Strategy rules are fixed in code.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -213,7 +154,7 @@ export function SettingsView({ canEdit, signedIn }: { canEdit: boolean; signedIn
       )}
       {saved && !dirty && (
         <div style={{ background: C.bullBg, border: `1px solid ${C.bullBorder}`, borderRadius: 10, padding: '10px 14px', color: C.bull, fontSize: '13px', marginBottom: 16 }}>
-          Settings saved. They apply to new paper trades; every trade stores the settings it was opened with.
+          Settings saved.
         </div>
       )}
 
@@ -244,26 +185,6 @@ export function SettingsView({ canEdit, signedIn }: { canEdit: boolean; signedIn
                     </span>
                   </div>
                 ))}
-                {section.title.startsWith('Risk per trade') && (
-                  <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
-                    <div style={{ ...label, fontSize: '10px', marginBottom: 6 }}>
-                      Preview: max risk per trade<InfoTip tip="What one trade may lose at each book balance with the values above. Updates as you type." />
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 6 }}>
-                      {previewBalances.map(b => {
-                        const r = riskPerTrade(b, draft.sizing);
-                        return (
-                          <div key={b} style={{ background: C.canvasSoft, borderRadius: 8, padding: '6px 10px' }}>
-                            <div className="tnum" style={{ fontSize: '11px', color: C.inkMute }}>at {money(b)}</div>
-                            <div className="tnum" style={{ fontSize: '13px', color: C.ink, fontWeight: 600 }}>
-                              {Number.isFinite(r) ? money(r) : '-'} <span style={{ fontSize: '11px', color: C.inkMute, fontWeight: 400 }}>{Number.isFinite(r) ? `${(r / b * 100).toFixed(1)}%` : ''}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </Card>
             ))}
           </div>
