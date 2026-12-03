@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.16.1] - 2026-12-03
+
+### Changed
+
+- **Fundamentals tooltips say which way is better.** Every number column on the Operating leverage and Free cash flow tabs ends its tooltip with whether higher or lower is better, with the catch where there is one (DOL cuts both ways, QoQ jumps from a small base are often one-offs, market cap is a size measure, Leverage rank: 1 is best).
+- Each tab's card tooltip says how to find the best companies: Operating leverage - sort by Leverage rank, then check Rev YoY and FCF yield; Free cash flow - the 2+ quarters filter sorted by FCF yield, then check YoY.
+- Tooltips keep paragraph breaks (`\n\n` in the text).
+
+---
+
 ## [1.16.0] - 2026-11-29
 
 ### Added

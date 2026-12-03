@@ -27,14 +27,14 @@ function Card({ title, tip, right, children }: { title: string; tip?: string; ri
 
 const COLUMNS: { key: LeverageSortKey; title: string; tip: string; align?: 'right' }[] = [
   { key: 'ticker', title: 'Ticker', tip: 'US-listed moat-finder tickers that file 10-Q/10-K with the SEC. Click a ticker to open it on the Dashboard; click the row for its last 8 quarters.' },
-  { key: 'operatingIncome', title: 'Op income', tip: 'Operating income of the latest reported quarter (revenue minus operating costs), from the SEC filing.', align: 'right' },
-  { key: 'marketCap', title: 'Mkt cap', tip: 'Market cap now: the newest share count filed with the SEC (diluted weighted average, adjusted for any split since) times the current share price. Refreshed every 15 minutes.', align: 'right' },
-  { key: 'opMargin', title: 'Op margin (yr ago)', tip: 'Operating income as a share of revenue this quarter, and in brackets the same quarter a year earlier.', align: 'right' },
-  { key: 'revYoY', title: 'Rev YoY', tip: 'Revenue growth vs the same quarter a year earlier.', align: 'right' },
-  { key: 'incrementalMargin', title: 'Incremental margin', tip: 'Of each extra dollar of revenue vs a year ago, how much became operating income. 90% means costs barely grew while sales did. Blank when revenue did not grow.', align: 'right' },
-  { key: 'dol', title: 'DOL', tip: 'Degree of operating leverage: % growth in operating income divided by % growth in revenue. 3x = profit grew three times as fast as sales. n/m when last year\'s operating income was a loss or under 1% of revenue, or revenue fell.', align: 'right' },
-  { key: 'fcfYield', title: 'FCF yield', tip: 'Free cash flow yield: the last 4 quarters of free cash flow (operating cash flow minus capex) divided by market cap. 5% means the company generates 5 cents of free cash a year per dollar of share value. Blank without 4 consecutive quarters of cash flow figures.', align: 'right' },
-  { key: 'rank', title: 'Leverage rank', tip: 'Rank by incremental margin (ties broken by margin expansion) among companies whose revenue grew. 1 = the most operating leverage in this list.', align: 'right' },
+  { key: 'operatingIncome', title: 'Op income', tip: 'Operating income of the latest reported quarter (revenue minus operating costs), from the SEC filing.\n\nHigher is better, but it mostly reflects company size: use margins and growth to judge quality.', align: 'right' },
+  { key: 'marketCap', title: 'Mkt cap', tip: 'Market cap now: the newest share count filed with the SEC (diluted weighted average, adjusted for any split since) times the current share price. Refreshed every 15 minutes.\n\nNeither higher nor lower is better: it is a size measure. Smaller companies have more room to grow but swing more.', align: 'right' },
+  { key: 'opMargin', title: 'Op margin (yr ago)', tip: 'Operating income as a share of revenue this quarter, and in brackets the same quarter a year earlier.\n\nHigher is better, and better still when above the year-ago figure in brackets (margins expanding).', align: 'right' },
+  { key: 'revYoY', title: 'Rev YoY', tip: 'Revenue growth vs the same quarter a year earlier.\n\nHigher is better.', align: 'right' },
+  { key: 'incrementalMargin', title: 'Incremental margin', tip: 'Of each extra dollar of revenue vs a year ago, how much became operating income. 90% means costs barely grew while sales did. Blank when revenue did not grow.\n\nHigher is better. Over 100% means operating income rose by more than revenue did (costs fell); treat very high figures on a small revenue gain with caution.', align: 'right' },
+  { key: 'dol', title: 'DOL', tip: 'Degree of operating leverage: % growth in operating income divided by % growth in revenue. 3x = profit grew three times as fast as sales. n/m when last year\'s operating income was a loss or under 1% of revenue, or revenue fell.\n\nHigher is better while revenue grows, but it cuts both ways: a high DOL also means profit falls that much faster if sales drop.', align: 'right' },
+  { key: 'fcfYield', title: 'FCF yield', tip: 'Free cash flow yield: the last 4 quarters of free cash flow (operating cash flow minus capex) divided by market cap. 5% means the company generates 5 cents of free cash a year per dollar of share value. Blank without 4 consecutive quarters of cash flow figures.\n\nHigher is better (more cash per dollar of share price); negative means the company is burning cash.', align: 'right' },
+  { key: 'rank', title: 'Leverage rank', tip: 'Rank by incremental margin (ties broken by margin expansion) among companies whose revenue grew.\n\nLower is better: 1 = the most operating leverage in this list. Sort by this column (click once) to put the best at the top.', align: 'right' },
 ];
 
 function History({ row }: { row: LeverageRow }) {
@@ -92,15 +92,15 @@ const TABS: { id: Tab; label: string }[] = [
 
 const FCF_COLUMNS: { key: FcfSortKey; title: string; tip: string; align?: 'right' }[] = [
   { key: 'ticker', title: 'Ticker', tip: 'US-listed moat-finder tickers that file 10-Q/10-K with the SEC. Click a ticker to open it on the Dashboard; click the row for its last 8 quarters.' },
-  { key: 'fcf', title: 'FCF', tip: 'Free cash flow of the latest reported quarter: cash from operations minus capital expenditure (purchases of property and equipment).', align: 'right' },
-  { key: 'fcfPrev', title: 'Prev quarter', tip: 'Free cash flow of the quarter just before.', align: 'right' },
-  { key: 'qoq', title: 'QoQ', tip: 'Change in free cash flow vs the previous quarter. n/m when the previous quarter was zero or negative (the % is meaningless; the row still counts as growing if FCF went up).', align: 'right' },
-  { key: 'yoy', title: 'YoY', tip: 'Change vs the same quarter a year earlier. Quarter-on-quarter cash flow is seasonal for many companies (bonuses, tax payments, inventory builds), so this is the steadier read.', align: 'right' },
-  { key: 'streak', title: 'Streak', tip: 'How many quarters in a row free cash flow has risen, ending with the latest quarter.', align: 'right' },
-  { key: 'fcfMargin', title: 'FCF margin', tip: 'Free cash flow as a share of revenue in the same quarter.', align: 'right' },
-  { key: 'cash', title: 'Cash & equiv.', tip: 'Cash and cash equivalents on the balance sheet at the end of the latest quarter (excludes longer-dated marketable securities).', align: 'right' },
-  { key: 'marketCap', title: 'Mkt cap', tip: 'Market cap now: the newest share count filed with the SEC (diluted weighted average, adjusted for any split since) times the current share price. Refreshed every 15 minutes.', align: 'right' },
-  { key: 'fcfYield', title: 'FCF yield', tip: 'Free cash flow yield: the last 4 quarters of free cash flow (operating cash flow minus capex) divided by market cap. 5% means the company generates 5 cents of free cash a year per dollar of share value. Blank without 4 consecutive quarters of cash flow figures.', align: 'right' },
+  { key: 'fcf', title: 'FCF', tip: 'Free cash flow of the latest reported quarter: cash from operations minus capital expenditure (purchases of property and equipment).\n\nHigher is better; negative means the company is burning cash. It scales with company size, so use FCF margin or FCF yield to compare companies.', align: 'right' },
+  { key: 'fcfPrev', title: 'Prev quarter', tip: 'Free cash flow of the quarter just before.\n\nNo better direction on its own: it is the base the latest quarter is compared with.', align: 'right' },
+  { key: 'qoq', title: 'QoQ', tip: 'Change in free cash flow vs the previous quarter. n/m when the previous quarter was zero or negative (the % is meaningless; the row still counts as growing if FCF went up).\n\nHigher is better, but quarter-to-quarter cash flow is noisy: a big jump from a small base is often a one-off.', align: 'right' },
+  { key: 'yoy', title: 'YoY', tip: 'Change vs the same quarter a year earlier. Quarter-on-quarter cash flow is seasonal for many companies (bonuses, tax payments, inventory builds), so this is the steadier read.\n\nHigher is better.', align: 'right' },
+  { key: 'streak', title: 'Streak', tip: 'How many quarters in a row free cash flow has risen, ending with the latest quarter.\n\nHigher is better: a run of rising quarters is more reliable than a single jump.', align: 'right' },
+  { key: 'fcfMargin', title: 'FCF margin', tip: 'Free cash flow as a share of revenue in the same quarter.\n\nHigher is better.', align: 'right' },
+  { key: 'cash', title: 'Cash & equiv.', tip: 'Cash and cash equivalents on the balance sheet at the end of the latest quarter (excludes longer-dated marketable securities).\n\nHigher is better (more cushion), though a big cash pile alone does not make a good business.', align: 'right' },
+  { key: 'marketCap', title: 'Mkt cap', tip: 'Market cap now: the newest share count filed with the SEC (diluted weighted average, adjusted for any split since) times the current share price. Refreshed every 15 minutes.\n\nNeither higher nor lower is better: it is a size measure. Smaller companies have more room to grow but swing more.', align: 'right' },
+  { key: 'fcfYield', title: 'FCF yield', tip: 'Free cash flow yield: the last 4 quarters of free cash flow (operating cash flow minus capex) divided by market cap. 5% means the company generates 5 cents of free cash a year per dollar of share value. Blank without 4 consecutive quarters of cash flow figures.\n\nHigher is better (more cash per dollar of share price); negative means the company is burning cash.', align: 'right' },
 ];
 
 const FILTERS: { min: number; label: string }[] = [
@@ -141,7 +141,7 @@ function FcfTable({ data, canSync, onAnalyze }: { data: LeverageResponse; canSyn
   return (
     <Card
       title="Free cash flow"
-      tip="Free cash flow = cash from operations minus capital expenditure, from the cash flow statement in SEC filings. Filings report cash flow year to date, so each quarter is the difference between two year-to-date totals (Q4 = full year minus nine months)."
+      tip={"Free cash flow = cash from operations minus capital expenditure, from the cash flow statement in SEC filings. Filings report cash flow year to date, so each quarter is the difference between two year-to-date totals (Q4 = full year minus nine months).\n\nTo find the best companies, pick the 2+ quarters filter and sort by FCF yield (highest first), then check that YoY is positive. The default QoQ sort puts the biggest single-quarter jumps on top, and those are often one-offs."}
       right={
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {FILTERS.map(f => <button key={f.min} onClick={() => setMinStreak(f.min)} style={pill(minStreak === f.min)}>{f.label}</button>)}
@@ -302,7 +302,7 @@ export function FundamentalsView({ canSync, onAnalyze }: { canSync: boolean; onA
       {data && tab === 'leverage' && (
         <Card
           title="Operating leverage"
-          tip="Latest reported quarter vs the same quarter a year earlier. Companies report on different fiscal calendars, so the Quarter column shows which period each row is. Q4 is not filed on its own, so it is the annual report minus the first three quarters (marked Q4*)."
+          tip={"Latest reported quarter vs the same quarter a year earlier. Companies report on different fiscal calendars, so the Quarter column shows which period each row is. Q4 is not filed on its own, so it is the annual report minus the first three quarters (marked Q4*).\n\nTo find the best companies, sort by Leverage rank (1 at the top), then check that Rev YoY is solid and FCF yield is positive."}
         >
           {rows.length === 0 ? (
             <div style={{ fontSize: '13px', color: C.inkSec }}>

@@ -60,7 +60,7 @@ export function InfoTip({ tip }: { tip: string }) {
             transform: pos.below ? 'none' : 'translateY(-100%)',
             background: C.canvas, border: `1px solid ${C.border}`, borderRadius: 8,
             padding: '8px 11px', fontSize: '12px', fontWeight: 400, lineHeight: 1.5,
-            color: C.inkSec, textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'normal',
+            color: C.inkSec, textTransform: 'none', letterSpacing: 'normal', whiteSpace: 'pre-line',
             boxShadow: C.s2, zIndex: 9999, pointerEvents: 'none', textAlign: 'left',
           }}
         >
