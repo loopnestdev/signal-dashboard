@@ -79,7 +79,7 @@ export function actions(regimes: RegimeReport[], topUp: TopUpReport, tickers: Ti
   for (const r of regimes) {
     const c = r.confirmed?.state;
     const p = r.provisional?.state;
-    if (c === 'BEAR') out.push(`${r.index}: BEAR confirmed at the ${r.confirmed!.month} close. Hold ${100 - SELL_PCT}% of the index position and keep ${SELL_PCT}% in cash until a month closes above the 10-month average or the economy check clears.`);
+    if (c === 'BEAR') out.push(`${r.index}: BEAR confirmed at the ${r.confirmed!.month} close. Hold ${100 - SELL_PCT}% of the index position and keep ${SELL_PCT}% in cash until a month closes back at or above the 10-month average.`);
     else if (p === 'BEAR') out.push(`${r.index}: would turn BEAR if the month closed today. Prepare to sell ${SELL_PCT}% of the index position at the month-end close.`);
     else if (c === 'WARNING' || p === 'WARNING') out.push(`${r.index}: below its 10-month average (WARNING). Hold; the sell needs ${2} month-ends below plus a weak economy.`);
   }

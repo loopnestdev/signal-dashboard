@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.17.0] - 2026-12-25
+
+### Changed
+
+- **Rules page: Bear Market Radar follows TradingView v0.8.4.**
+  - BEAR clears only when a month closes at or above the 10-month average. Before, it could also clear while price was still falling, because an old curve inversion left the 24-month window. Backtest cost 0-0.3% a year with the same max drawdown, no trade changed since 2000.
+  - The 10y-3m curve is the month-end value instead of the monthly average, from the US Treasury's daily yields (no key). Yahoo `^TNX` / `^IRX` stays as a fallback, converted from discount rate to yield; a note on the page says when it is used.
+- The to-do sentence for a confirmed BEAR, the card tooltips and the Playbook describe the new buy-back rule.
+
+---
+
 ## [1.16.1] - 2026-12-03
 
 ### Changed

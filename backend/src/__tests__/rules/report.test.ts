@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { actions, regimeReport, tickerReport, topUpReport, type RegimeReport, type TopUpReport } from '../../rules/report.js';
-import { parseBls, validateTickers } from '../../rules/data.js';
+import { parseBls, parseTreasuryCsv, validateTickers } from '../../rules/data.js';
 import type { DayBar, RegimeRow } from '../../rules/regime.js';
 
 function days(closes: number[], startMonth = 1, year = 2025): DayBar[] {
@@ -97,6 +97,15 @@ describe('parseBls', () => {
     ] }] } });
     expect([...rates]).toEqual([['2026-10', 4.1]]);
     expect(parseBls(null).size).toBe(0);
+  });
+});
+
+describe('parseTreasuryCsv', () => {
+  it('finds the maturities by name, skips blanks and rejects other text', () => {
+    const csv = 'Date,"1 Mo","1.5 Month","3 Mo","10 Yr"\n07/31/2025,4.49,4.46,4.41,4.37\n07/30/2025,4.4,4.4,,4.38\n';
+    expect(parseTreasuryCsv(csv)).toEqual([{ date: '2025-07-31', value: -0.04 }]);
+    expect(parseTreasuryCsv('Date,"3 Mo","10 Yr"')).toEqual([]);
+    expect(parseTreasuryCsv('<html>busy</html>')).toBeNull();
   });
 });
 

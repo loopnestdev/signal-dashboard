@@ -1,4 +1,4 @@
-// Bear Market Radar (trading-scripts pine-scripts/regime/Bear-Market-Radar.pine v0.8.2, study backtest/bear-market.mjs).
+// Bear Market Radar (trading-scripts pine-scripts/regime/Bear-Market-Radar.pine v0.8.4, study backtest/bear-market.mjs).
 // Pure: monthly closes, unemployment and the 10y-3m curve in, a regime per month out.
 
 export interface DayBar {
@@ -27,7 +27,7 @@ export interface RegimeRow {
   belowTrend: boolean;
   unemployment: number | null;     // previous month's rate, the one published by this month-end
   unemploymentAvg: number | null;  // average of the last 12 such values
-  curve: number | null;            // monthly average of 10-year minus 13-week T-bill yield
+  curve: number | null;            // month-end 10-year minus 3-month Treasury yield
   invertedRecently: boolean;       // curve below 0 in any of the last 24 months
   economyWeak: boolean;
   state: RegimeState;
@@ -57,16 +57,32 @@ export function toMonths(days: DayBar[]): MonthBar[] {
   return out;
 }
 
-export function monthlyAverage(days: Array<{ date: string; close: number }>): Map<string, number> {
-  const acc = new Map<string, [number, number]>();
+export interface DatedValue {
+  date: string; // YYYY-MM-DD
+  value: number;
+}
+
+// monthEnd: last value of each month, whatever order the days come in
+export function monthEnd(days: DatedValue[]): Map<string, number> {
+  const last = new Map<string, DatedValue>();
   for (const d of days) {
     const k = d.date.slice(0, 7);
-    const e = acc.get(k) ?? [0, 0];
-    e[0] += d.close;
-    e[1]++;
-    acc.set(k, e);
+    const e = last.get(k);
+    if (!e || d.date >= e.date) last.set(k, d);
   }
-  return new Map([...acc].map(([k, [sum, n]]) => [k, sum / n]));
+  return new Map([...last].map(([k, d]) => [k, d.value]));
+}
+
+// billYield: ^IRX quotes the 13-week T-bill's bank discount rate; the curve needs its bond-equivalent yield (4.30 -> 4.41)
+export function billYield(discountPct: number): number {
+  const d = discountPct / 100;
+  return (100 * 365 * d) / (360 - 91 * d);
+}
+
+// yahooCurve: daily 10y-3m spread from ^TNX / ^IRX closes, only on days both have a close
+export function yahooCurve(tnx: Array<{ date: string; close: number }>, irx: Array<{ date: string; close: number }>): DatedValue[] {
+  const bills = new Map(irx.map(d => [d.date, d.close]));
+  return tnx.filter(d => bills.has(d.date)).map(d => ({ date: d.date, value: d.close - billYield(bills.get(d.date)!) }));
 }
 
 export function prevMonth(month: string): string {
@@ -87,7 +103,8 @@ function sma(values: Array<number | null>, len: number, i: number): number | nul
 
 // bearRadar:
 //   - BEAR starts when 2 month-ends in a row close below the 10-month SMA while the economy is weak (unemployment above its 12-month average, or the curve inverted in the last 24 months)
-//   - BEAR clears when a month closes above the SMA or the economy check clears; WARNING = below the SMA without a confirmed BEAR
+//   - BEAR clears only when a month closes at or above the SMA, never because the economy check clears (an old inversion leaving the window says nothing about price)
+//   - WARNING = below the SMA without a confirmed BEAR
 //   - Month M uses the unemployment rate for M-1 (published early in M); a month BLS skipped repeats the one before
 //   - The Zweig breadth-thrust buy-back is not modelled here (no free daily NYSE breadth); TradingView's indicator has it
 export function bearRadar(months: MonthBar[], unemployment: Map<string, number>, curve: Map<string, number>): RegimeRow[] {
@@ -121,7 +138,7 @@ export function bearRadar(months: MonthBar[], unemployment: Map<string, number>,
     } else if (!bear) {
       streak = below && weak ? streak + 1 : 0;
       if (streak >= RADAR.confirmMonths) bear = true;
-    } else if (!below || !weak) {
+    } else if (!below) {
       bear = false;
       streak = 0;
     }

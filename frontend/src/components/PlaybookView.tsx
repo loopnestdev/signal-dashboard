@@ -67,10 +67,10 @@ const SECTIONS = [
       <div>
         <Label text="RULE" />
         <SRow label="BEAR" value="2 month-ends in a row below the 10-month average AND (unemployment above its 12-month average OR the 10y-3m curve inverted in the last 24 months)" sub="Month M uses the unemployment rate for M-1, the one published by then" />
-        <SRow label="CLEARS" value="A month closes back above the average, or the economy check clears" />
+        <SRow label="CLEARS" value="A month closes back at or above the average; the economy check clearing alone does not end a BEAR" />
         <SRow label="WARNING" value="Below the average without a confirmed BEAR: hold" />
         <SRow label="SELL SIZE" value="75% of the index holding (25% stays in for whipsaws and early rebounds)" />
-        <SRow label="BUY-BACK" value="Month-end above the average, or a Zweig breadth thrust during BEAR (TradingView only)" />
+        <SRow label="BUY-BACK" value="Month-end at or above the average, or a Zweig breadth thrust during BEAR (TradingView only)" />
         <Label text="EVIDENCE (trading-scripts backtest/bear-market.mjs)" />
         <SRow label="S&P 500 1950-2026" value="Sell 50%: 12.2% a year, max drawdown 30.5% vs buy & hold 11.5% / 50.9%" sub="18 sells in 76 years, 5 since 2000; all 36 nearby settings beat buy & hold" />
         <SRow label="NASDAQ 100 1986-2026" value="15.3% / 59.0% vs 13.8% / 81.1%" />

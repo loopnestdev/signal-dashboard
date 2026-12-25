@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bearRadar, drawdownFromHigh, lastInversion, monthlyAverage, prevMonth, toMonths, type MonthBar } from '../../rules/regime.js';
+import { bearRadar, drawdownFromHigh, billYield, lastInversion, monthEnd, prevMonth, toMonths, yahooCurve, type MonthBar } from '../../rules/regime.js';
 
 const months = (closes: number[], start = 2024): MonthBar[] =>
   closes.map((c, i) => {
@@ -24,11 +24,19 @@ describe('toMonths', () => {
   });
 });
 
-describe('monthlyAverage / prevMonth', () => {
-  it('averages closes per month', () => {
-    const m = monthlyAverage([{ date: '2026-01-02', close: 4 }, { date: '2026-01-05', close: 6 }, { date: '2026-02-01', close: 1 }]);
-    expect(m.get('2026-01')).toBe(5);
-    expect(m.get('2026-02')).toBe(1);
+describe('monthEnd / yahooCurve / prevMonth', () => {
+  it('keeps the last day of each month in any order', () => {
+    const m = monthEnd([{ date: '2026-01-30', value: -0.1 }, { date: '2026-01-02', value: 0.4 }, { date: '2026-02-02', value: 1 }]);
+    expect([...m]).toEqual([['2026-01', -0.1], ['2026-02', 1]]);
+  });
+  it('converts the T-bill discount rate to a bond-equivalent yield', () => {
+    expect(billYield(0)).toBe(0);
+    expect(billYield(4.3)).toBeCloseTo(4.408, 3);
+  });
+  it('subtracts the bill yield only on days both series have', () => {
+    const c = yahooCurve([{ date: '2026-01-29', close: 4.35 }, { date: '2026-01-30', close: 5 }], [{ date: '2026-01-29', close: 4.3 }]);
+    expect(c.map(d => d.date)).toEqual(['2026-01-29']);
+    expect(c[0].value).toBeCloseTo(-0.058, 3);  // the raw quotes would read +0.05
   });
   it('steps back across a year', () => {
     expect(prevMonth('2026-01')).toBe('2025-12');
@@ -66,7 +74,7 @@ describe('bearRadar', () => {
     expect(rows[14].state).toBe('NORMAL');
   });
 
-  it('clears BEAR when the economy check clears, even below the average', () => {
+  it('stays BEAR below the average when the economy check clears', () => {
     const ms = months([...up, 90, 88, 87]);
     const rates = flatRates(ms, 4);
     rates.set(ms[11].month, 5);  // seen by month 12
@@ -76,7 +84,15 @@ describe('bearRadar', () => {
     expect(rows[13].state).toBe('BEAR');
     expect(rows[14].belowTrend).toBe(true);
     expect(rows[14].economyWeak).toBe(false);
-    expect(rows[14].state).toBe('WARNING');
+    expect(rows[14].state).toBe('BEAR');
+  });
+
+  it('holds BEAR past an expired inversion until price is back above the average', () => {
+    const ms = months([...Array.from({ length: 23 }, (_, i) => 100 + i), 90, 88, 87, 140]);
+    const rows = bearRadar(ms, flatRates(ms, 4), new Map([[ms[1].month, -0.1]]));
+    expect(rows[24].state).toBe('BEAR');
+    expect(rows[25].invertedRecently).toBe(false);
+    expect(rows.slice(24).map(r => r.state)).toEqual(['BEAR', 'BEAR', 'NORMAL']);
   });
 
   it('counts a curve inversion for 24 months', () => {

@@ -84,7 +84,7 @@ function RegimeCard({ r }: { r: RegimeReport }) {
   return (
     <Card
       title={r.index}
-      tip="Bear Market Radar: BEAR after 2 month-ends in a row below the 10-month average while unemployment is above its 12-month average or the 10y-3m curve was inverted in the last 24 months. It clears on a month-end above the average or when the economy check clears."
+      tip="Bear Market Radar: BEAR after 2 month-ends in a row below the 10-month average while unemployment is above its 12-month average or the 10y-3m curve was inverted in the last 24 months. It clears only on a month-end at or above the average, even if the economy check clears first."
     >
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
         <div>
@@ -104,7 +104,7 @@ function RegimeCard({ r }: { r: RegimeReport }) {
         value={live?.unemployment != null && live.unemploymentAvg != null ? `${live.unemployment.toFixed(1)}% vs ${live.unemploymentAvg.toFixed(2)}%` : '-'}
         tip="The month's decision uses the previous month's rate (BLS publishes it early in the month)."
       />
-      <Line name="10y - 3m curve" value={live?.curve != null ? `${live.curve.toFixed(2)} pts` : '-'} />
+      <Line name="10y - 3m curve" value={live?.curve != null ? `${live.curve.toFixed(2)} pts` : '-'} tip="US Treasury 10-year minus 3-month yield on the last day of the month (latest day for the current month). Below 0 = inverted." />
       <Line name="Last inverted" value={r.lastInversion ? `${fmtMonth(r.lastInversion)}${live?.invertedRecently ? ' (within 24 months)' : ''}` : 'none in data'} />
       <Line name="Economy weak" value={live ? (live.economyWeak ? 'yes' : 'no') : '-'} />
       {r.stage && <StageLines s={r.stage} />}

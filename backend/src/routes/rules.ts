@@ -3,9 +3,9 @@ import { requireAdmin } from '../lib/adminAuth.js';
 import { getFromCache, setToCache } from '../lib/cache.js';
 import { toEtClock } from '../lib/marketCalendar.js';
 import { isSupabaseAdminConfigured } from '../lib/supabaseRest.js';
-import { monthlyAverage } from '../rules/regime.js';
+import { monthEnd, yahooCurve } from '../rules/regime.js';
 import { actions, regimeReport, tickerReport, topUpReport, type TickerReport } from '../rules/report.js';
-import { dailyBars, getRuleTickers, saveRuleTickers, unemploymentRates, validateTickers } from '../rules/data.js';
+import { dailyBars, getRuleTickers, saveRuleTickers, treasuryCurve, unemploymentRates, validateTickers } from '../rules/data.js';
 
 const router = Router();
 const CACHE_KEY = 'rules';
@@ -19,17 +19,19 @@ const INDICES = [
 async function buildRules() {
   const today = toEtClock(new Date()).date;
   const notes: string[] = [];
-  const [rates, tnx, irx, tickers] = await Promise.all([
+  const year = Number(today.slice(0, 4));
+  const [rates, treasury, tnx, irx, tickers] = await Promise.all([
     unemploymentRates(),
+    treasuryCurve(year - 5, year),
     dailyBars('^TNX', '5y').catch(() => []),
     dailyBars('^IRX', '5y').catch(() => []),
     getRuleTickers(),
   ]);
   if (!rates) notes.push('Unemployment rate unavailable (BLS did not answer), so the economy check uses the yield curve only.');
-  const t = monthlyAverage(tnx);
-  const i = monthlyAverage(irx);
-  const curve = new Map([...t].filter(([m]) => i.has(m)).map(([m, v]) => [m, v - i.get(m)!] as [string, number]));
-  if (curve.size === 0) notes.push('Yield curve unavailable (Yahoo ^TNX / ^IRX did not answer).');
+  // Treasury month-ends win; Yahoo fills months the Treasury did not answer for
+  const curve = new Map([...monthEnd(yahooCurve(tnx, irx)), ...monthEnd(treasury.days)]);
+  if (curve.size === 0) notes.push('Yield curve unavailable (neither the US Treasury nor Yahoo answered).');
+  else if (!treasury.complete) notes.push('Some US Treasury yields are unavailable, so part of the 10y-3m curve comes from Yahoo and can miss an inversion close to zero.');
 
   const indexDays = await Promise.all(INDICES.map(x => dailyBars(x.symbol, '5y').catch(() => [])));
   const regimes = INDICES.map((x, k) => regimeReport(x.index, x.symbol, indexDays[k], today, rates ?? new Map(), curve));

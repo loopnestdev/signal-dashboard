@@ -718,7 +718,7 @@ Data collector health for the Data Collection view: whether recording is enabled
 
 ### `GET /api/rules`
 
-The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last month-end, `provisional` row for the current month as if it closed today, last 24 months of `history`, `lastInversion`, `stage`: Weinstein weekly stage from the 30-week average - `confirmed` last completed week and `provisional` this week with close, average, 5-week slope % and stage 1-4, plus `since` / `weeks` of the current run; info only), `topUp` (S&P 500 drawdown from its 52-week closing high vs the 20% trigger), `tickers` (DCA Zones per ticker: price, score, tier, verdict label, 2X / 3X / 4X / trim lines, Buy Zone / Smart Money prices, distance to 2X, `topUpDue`, `stage`: the same Weinstein weekly stage report as the indices), `tickerList`, `actions` (plain to-do sentences) and data `notes`. Data: Yahoo daily bars (`^GSPC`, `^NDX`, `^TNX`, `^IRX`, tickers) and the BLS unemployment rate (v1 API, no key, cached 12 hours). Cached 30 minutes.
+The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last month-end, `provisional` row for the current month as if it closed today, last 24 months of `history`, `lastInversion`, `stage`: Weinstein weekly stage from the 30-week average - `confirmed` last completed week and `provisional` this week with close, average, 5-week slope % and stage 1-4, plus `since` / `weeks` of the current run; info only), `topUp` (S&P 500 drawdown from its 52-week closing high vs the 20% trigger), `tickers` (DCA Zones per ticker: price, score, tier, verdict label, 2X / 3X / 4X / trim lines, Buy Zone / Smart Money prices, distance to 2X, `topUpDue`, `stage`: the same Weinstein weekly stage report as the indices), `tickerList`, `actions` (plain to-do sentences) and data `notes`. Data: Yahoo daily bars (`^GSPC`, `^NDX`, `^TNX`, `^IRX`, tickers), the BLS unemployment rate (v1 API, no key, cached 12 hours) and the US Treasury's daily par yields for the month-end 10y-3m curve (no key, cached 12 hours; `^TNX` / `^IRX` only fill months it did not answer for). BEAR clears only on a month-end close at or above the 10-month average. Cached 30 minutes.
 
 ### `PUT /api/rules/tickers` (admin)
 
@@ -757,6 +757,7 @@ Health check. Returns `{ status: "ok", ts: "..." }`.
 | SPY, QQQ, IWM prices + history | Yahoo Finance v8 Chart API | Free, no key |
 | VIX (^VIX) | Yahoo Finance | 2-year history for percentile |
 | 10Y Treasury (^TNX) | Yahoo Finance | Level + 20d slope |
+| 10y-3m yield curve (Rules page) | US Treasury daily par yields | Month-end value; Yahoo `^TNX` - `^IRX` as fallback |
 | Dollar Index (UUP) | Yahoo Finance | UUP ETF as DXY proxy |
 | Sector ETFs | Yahoo Finance | QQQ, XLF, XLE, XLV, XLI, XLY, XLP, XLU, XLB, XLRE, XLC, ITA, SPY, PDBC |
 | Sub-sector ETFs | Yahoo Finance | SMH, IGV, AIPO, AIS, DRAM, EUV, XBI, IHI, URA, XOP, KRE, ICLN, TAN, FCG, GC=F, SI=F, COPX, CL=F, NASA |
