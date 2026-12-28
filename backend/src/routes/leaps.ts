@@ -10,6 +10,7 @@ import { priceLevels } from '../leaps/levels.js';
 import { bookState, type PaperPosition } from '../leaps/paper.js';
 import { bookInterest } from '../leaps/screen.js';
 import { addDays, benchmarkOf, INDEX_BOOK, LEAPS_BOOKS, LEAPS_RULES_VERSION, RULES, yearsUntil, type LeapsBook } from '../leaps/rules.js';
+import { PAUSED_JOBS } from '../collector/schedule.js';
 import { currentLeapsJob, parseLeapsRunRequest, startLeapsJob } from '../leaps/runner.js';
 
 const router = Router();
@@ -82,6 +83,7 @@ router.get('/leaps', async (_req, res) => {
     res.json({
       market: market ?? null, history: history.reverse(), screen, positions: withLevels, books,
       rulesVersion: LEAPS_RULES_VERSION, smallBook: RULES.smallBookBalance, startingBalance: start, indexPositionPct: INDEX_BOOK.positionPct,
+      paused: PAUSED_JOBS.has('leaps'),
     });
   } catch (err) {
     storageError(res, err);

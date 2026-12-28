@@ -2,6 +2,7 @@ import type { MarketResponse, CollectorStatus, SettingsResponse, TradingSettings
 import type { LeapsJob, LeapsResponse, LeapsRunDetail, LeapsRunsResponse } from '../types/leaps';
 import type { RulesResponse } from '../types/rules';
 import type { SecResponse } from '../types/sec';
+import type { Direction, Sample, SwingPlanResponse, SwingResponse } from '../types/swing';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -114,4 +115,20 @@ export async function fetchSecSnapshot(ticker: string): Promise<SecResponse> {
   const res = await fetch(`${BASE}/api/sec/${encodeURIComponent(ticker)}`);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
   return res.json() as Promise<SecResponse>;
+}
+
+export async function fetchSwing(extra: string[]): Promise<SwingResponse> {
+  const res = await fetch(`${BASE}/api/swing${extra.length ? `?extra=${encodeURIComponent(extra.join(','))}` : ''}`);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
+  return res.json() as Promise<SwingResponse>;
+}
+
+export async function fetchSwingPlan(
+  p: { symbol: string; dir: Direction; entry: number; stop: number; target: number; bars: number; sample: Sample },
+  signal: AbortSignal,
+): Promise<SwingPlanResponse> {
+  const q = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]));
+  const res = await fetch(`${BASE}/api/swing/plan?${q}`, { signal });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
+  return res.json() as Promise<SwingPlanResponse>;
 }

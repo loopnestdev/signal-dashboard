@@ -299,6 +299,25 @@ input, textarea, select, button { font-family: inherit; font-size: inherit; }
   gap: 16px;
 }
 
+/* Swing Planner: the planner opens beside the table; stacked with the planner first when narrow */
+.swing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.swing-grid.open { grid-template-columns: minmax(0, 1fr) 420px; }
+.swing-planner { min-width: 0; scroll-margin-top: 76px; }
+.swing-row { cursor: pointer; }
+.swing-row:hover { background: var(--c-canvas-soft); }
+@media (max-width: 1240px) {
+  .swing-grid.open { grid-template-columns: minmax(0, 1fr); }
+  .swing-planner { order: -1; }
+}
+@media (min-width: 1241px) {
+  .swing-planner { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; border-radius: 14px; }
+}
+
 /* Desktop: hide hamburger */
 .topnav-hamburger { display: none !important; }
 .sidebar-close-btn { display: none !important; }

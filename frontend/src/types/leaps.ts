@@ -126,6 +126,7 @@ export interface LeapsResponse {
   smallBook: number;
   startingBalance: number;
   indexPositionPct: number;
+  paused?: boolean;  // the daily update is switched off, so everything on the page is from market.trade_date
 }
 
 export interface LeapsEpisode {

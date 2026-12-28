@@ -43,10 +43,13 @@ signal-dashboard/
 |   |   |   +-- DataCollectionView.tsx # Data Collection view: collector jobs (scheduled / paused / needs Signa key), API usage, stored history
 |   |   |   +-- SecFundamentalsPanel.tsx # Dashboard Fundamentals tab: GET /api/sec/:ticker (valuation, growth, TTM margins, 8 quarters)
 |   |   |   +-- RulesView.tsx          # Rules (home): Bear Market Radar per index, top-up check, DCA Zones lines per ticker, to-do list, admin ticker editor
+|   |   |   +-- TradesView.tsx         # Trades view: one tab per strategy (`TABS`): Swing Planner, LEAPS; the open tab is App state, so it survives a trip to the Dashboard
+|   |   |   +-- SwingView.tsx          # Swing Planner tab: screener table (sort, filters, account settings), study table; opens SwingPlanner beside it
+|   |   |   +-- SwingPlanner.tsx       # Planner panel for the picked stock: levels, size, price chart, 10-day range, past odds
 |   |   |   +-- FundamentalsView.tsx   # Fundamentals view: tabs Operating leverage / Free cash flow for moat-finder tickers, sync buttons (admin)
 |   |   |   +-- InfoTip.tsx            # "?" tooltip badge (hover + tap, portal-rendered) for headers and card titles
 |   |   |   +-- PlaybookView.tsx       # Playbook view: monthly routine, the three rules + backtests, tested-and-dropped list, AU tax notes (static)
-|   |   |   +-- LeapsView.tsx          # LEAPS view: market state, proposed contracts + break-even / +100% levels per book, paper positions, backtest (admin run)
+|   |   |   +-- LeapsView.tsx          # LEAPS tab of Trades: market state, proposed contracts + break-even / +100% levels per book, paper positions, backtest (admin run)
 |   |   |   +-- SettingsView.tsx       # Settings view: LEAPS starting balance, AI provider (paper-book sizing stays in signal.app_settings, no longer shown)
 |   |   |   +-- MoatPanel.tsx          # Moat research: peer chart (Recharts), table, scenarios
 |   |   |   +-- ScoringBreakdown.tsx   # (legacy - not used in layout, kept for reference)
@@ -70,6 +73,7 @@ signal-dashboard/
 |   |   |   +-- risk.ts                # riskPerTrade() mirror (Settings preview removed in 1.14.0; kept with its tests)
 |   |   |   +-- fundamentals.ts        # fmtMoney/fmtRatioPct/fmtMargin/fmtMultiple/fmtMoneyOrDash, sortLeverage() / sortFcf() / growingFcf() for the two tables
 |   |   |   +-- rules.ts               # regimeTone/tierTone/stageTone, fmtPrice/fmtSignedPct/fmtMonth/fmtDay/fmtStage, parseTickerInput for the Rules page
+|   |   |   +-- swing.ts               # ruleLevels, planMath, sizeTrade, sortRows, readPrefs (localStorage `signal-swing-v1`), STUDY results table
 |   |   |   +-- leaps.ts               # pctTo/fmtLevel, fmtCap, sortScreen, positionReturnPct, positionStatus, mergeNamedCurves, buyAndHoldRows, indexAction
 |   |   |   +-- performance.ts         # mergeCurves(), describeLegs(), $/% formatters (LeapsView uses the formatters)
 |   |   |   +-- stockApi.ts            # Stock-specific API client
@@ -78,6 +82,7 @@ signal-dashboard/
 |   |       +-- market.ts              # MarketResponse, SectorData, etc.
 |   |       +-- stock.ts               # StockResponse, SignaData, FibLevel, etc.
 |   |       +-- rules.ts               # RulesResponse, RegimeReport, StageReport, TickerReport
+|   |       +-- swing.ts               # SwingResponse, SwingRow, SwingPlanResponse, Odds
 |   |       +-- sec.ts                 # SecResponse, SecSnapshot
 |   |       +-- leaps.ts               # LeapsResponse, LeapsScreenRow, LeapsPosition, LeapsRunRow, PriceLevels, etc.
 |   +-- index.html
@@ -96,6 +101,7 @@ signal-dashboard/
 |   |   |   +-- settings.ts            # GET /api/settings, PUT /api/settings (admin)
 |   |   |   +-- fundamentals.ts        # GET /api/fundamentals/leverage, POST /api/fundamentals/sync (admin)
 |   |   |   +-- rules.ts               # GET /api/rules (30 min cache), PUT /api/rules/tickers (admin)
+|   |   |   +-- swing.ts               # GET /api/swing (screener), GET /api/swing/plan (past odds of one plan)
 |   |   |   +-- sec.ts                 # GET /api/sec/:ticker - stored sec_quarters or live SEC companyfacts (6 h cache)
 |   |   +-- collector/
 |   |   |   +-- index.ts               # startCollector(): 30s ET-clock tick, runs due scheduled jobs sequentially (no Signa key needed)
@@ -137,6 +143,10 @@ signal-dashboard/
 |   |   |   +-- stage.ts               # Weinstein weekly stage (info only): toWeeks, weinsteinStages (30-week SMA, 5-week slope, +/-0.5% flat band), stageReport (confirmed week vs this week, run length)
 |   |   |   +-- report.ts              # regimeReport (confirmed vs provisional month), topUpReport, tickerReport, actions (to-do sentences); SELL_PCT 75
 |   |   |   +-- data.ts                # BLS unemployment (v1, 12 h cache, last good kept), US Treasury 10y-3m curve (CSV per year, 12 h cache), Yahoo daily bars, rule ticker list in app_settings key 'rules'
+|   |   +-- swing/                     # Swing Planner (port of trading-scripts backtest/swing-engine.mjs); all but loadStocks is pure
+|   |   |   +-- engine.ts              # SWING thresholds, toSeries (ATR, trend, dip), isSignal, simulate (stop / target / bar limit), pastTrades, trackRecord
+|   |   |   +-- screen.ts              # stateOf, rowFor, oddsFor, likelyRange, parsePlan, parseSymbols
+|   |   |   +-- data.ts                # loadStocks (10y Yahoo bars kept in memory 30 min), marketFilter (SPY vs 200-day SMA)
 |   |   +-- leaps/                     # LEAPS book (docs/leaps-rules.md); everything but data/screen/runner is pure
 |   |   |   +-- rules.ts               # LEAPS_RULES_VERSION, RULES thresholds, book deltas (L1 0.75 / L2 0.50 / L3 0.30 / IS, IQ 0.85), INDEX_BOOK, isIndexBook, benchmarkOf, QUOTE_GRID, date helpers
 |   |   |   +-- universe.ts            # LEAPS_UNIVERSE: S&P 100 + other US large caps (update annually)
@@ -298,7 +308,7 @@ Helper functions:
 - No external UI component libraries
 - No comments unless the WHY is non-obvious
 - **Layout shell:** `App.tsx` uses a flexbox shell (`div.app-shell`) with a sticky 220px `Sidebar` (`div.app-sidebar`) and a `div.app-main` (`flex: 1`). The topnav is `div.app-topnav` (sticky, `z-index: 30`). Content lives in `div.app-content`. All layout classes are in `index.css`. On mobile (`<=768px`) the sidebar becomes `position: fixed` and slides in via `.mobile-open` class; a `.sidebar-overlay` backdrop handles dismiss-on-tap.
-- **View routing:** `View` type is exported from `Sidebar.tsx` and imported by `App.tsx` (single source). `activeView` state in App controls what renders in `.app-content` (default `'rules'`): `'rules'` --> `RulesView` (receives `canEdit = !supabaseEnabled || isAdmin`); `'dashboard'` --> stock panels (tabs: Technical / Moat / Fundamentals); `'market'` --> `TerminalAnalysis`; `'sector-map'` --> `SectorHeatmap`; `'fundamentals'` --> `FundamentalsView` (receives `canSync = !supabaseEnabled || isAdmin`); `'leaps'` --> `LeapsView` (receives `canRun = !supabaseEnabled || isAdmin`); `'playbook'` --> `PlaybookView` (static strategy reference, no data deps); `'data-collection'` --> `DataCollectionView` (collector health); `'settings'` --> `SettingsView` (receives `canEdit = !supabaseEnabled || isAdmin`). Ticker search (Topnav, sidebar watchlist) and views that list tickers all call App's `analyze()`, which loads the ticker and switches to `'dashboard'`. The Signa views (Options Flow, Gamma / GEX, Dark Pool, Market Scanner, Flow Scanner) and Performance were removed in 1.14.0 after the 2026-11-29 review found no edge over free data; their backend routes went with them, the pure modules and tests stayed.
+- **View routing:** `View` type is exported from `Sidebar.tsx` and imported by `App.tsx` (single source). `activeView` state in App controls what renders in `.app-content` (default `'rules'`): `'rules'` --> `RulesView` (receives `canEdit = !supabaseEnabled || isAdmin`); `'trades'` --> `TradesView` (receives every watchlist ticker and `canRun = !supabaseEnabled || isAdmin`; tabs: Swing Planner --> `SwingView`, LEAPS --> `LeapsView`; a new strategy is a new `TABS` entry); `'dashboard'` --> stock panels (tabs: Technical / Moat / Fundamentals); `'market'` --> `TerminalAnalysis`; `'sector-map'` --> `SectorHeatmap`; `'fundamentals'` --> `FundamentalsView` (receives `canSync = !supabaseEnabled || isAdmin`); `'playbook'` --> `PlaybookView` (static strategy reference, no data deps); `'data-collection'` --> `DataCollectionView` (collector health); `'settings'` --> `SettingsView` (receives `canEdit = !supabaseEnabled || isAdmin`). Ticker search (Topnav, sidebar watchlist) and views that list tickers all call App's `analyze()`, which loads the ticker and switches to `'dashboard'`. The Signa views (Options Flow, Gamma / GEX, Dark Pool, Market Scanner, Flow Scanner) and Performance were removed in 1.14.0 after the 2026-11-29 review found no edge over free data; their backend routes went with them, the pure modules and tests stayed.
 - **Mobile responsiveness:** fixed-width grids that overflow on small screens use `overflowX: 'auto'` scroll containers + `minWidth` on inner content. Layouts that should *reflow* (e.g. multi-column --> single-column) use CSS classes in `index.css` with `@media (max-width: 768px)` breakpoints (e.g. `.fib-grid`). Never add per-component dark-mode or responsive code - use CSS classes instead.
 
 ### API Routes
@@ -310,8 +320,9 @@ Helper functions:
 - `GET /api/collector/status` - collector health: enabled flag, symbols, Signa usage today vs limit, job schedule + last run, table row counts, daily rows. 60s cache. 503 when service role key or migration is missing.
 - `GET /api/settings` - trading settings (+ defaults, rules version, which AI keys are set, risk-per-trade preview). `PUT /api/settings` - validated save; requires `Authorization: Bearer <Supabase access token>` of an `is_admin` user (loopback requests without a token are allowed only when not on Railway). Settings live in `signal.app_settings` (key `trading`).
 - `GET /api/fundamentals/leverage` - serves both Fundamentals tabs: operating leverage `rows` and free cash flow `fcf` rows for eligible moat-finder tickers (from `sec_quarters`), both with live `marketCap` and TTM `fcfYield`, skipped tickers with reasons, current sync job; starts a background `'new'` sync when moat-finder has unclassified tickers (2 min cooldown). `POST /api/fundamentals/sync` `{mode: 'daily'|'full'}` (admin) - 202; 409 while a sync runs. 503 without the service role key or migration `20261021_sec_fundamentals.sql`.
-- `GET /api/leaps` - latest LEAPS screen (`leaps_market` + `leaps_screen` rows with per-book contracts and price levels), paper positions with levels from their fill, per-book cash/equity. `GET /api/leaps/runs` - last 60 LEAPS backtests, `latest` set (one per book, same range + rules version), running `job`, `lastSession`, `defaultFrom` (10 years back). `GET /api/leaps/runs/:id` - run + trades + equity + SPY `benchmark`. `POST /api/leaps/run` `{from, to}` (admin, 202, 409 while running, from 2012). `DELETE /api/leaps/runs/:id` (admin). 503 without the service role key or migration `20261025_leaps.sql`.
+- `GET /api/leaps` - latest LEAPS screen (`leaps_market` + `leaps_screen` rows with per-book contracts and price levels), paper positions with levels from their fill, per-book cash/equity, `paused` (job in `PAUSED_JOBS`; the page then shows a notice with the data date). `GET /api/leaps/runs` - last 60 LEAPS backtests, `latest` set (one per book, same range + rules version), running `job`, `lastSession`, `defaultFrom` (10 years back). `GET /api/leaps/runs/:id` - run + trades + equity + SPY `benchmark`. `POST /api/leaps/run` `{from, to}` (admin, 202, 409 while running, from 2012). `DELETE /api/leaps/runs/:id` (admin). 503 without the service role key or migration `20261025_leaps.sql`.
 - `GET /api/rules` - Rules page: Bear Market Radar per index (`confirmed` last month-end, `provisional` current month, 24-month history, last curve inversion, Weinstein weekly `stage`), S&P 500 top-up check, DCA Zones per ticker (with its weekly `stage`), `actions`, data `notes`. Yahoo + BLS + US Treasury, 30 min cache. `PUT /api/rules/tickers` `{tickers}` (admin, 1-30 symbols) saves the list in `signal.app_settings` key `rules` (default SPY, QQQ).
+- `GET /api/swing?extra=TER,...` - Swing Planner rows for `LEAPS_UNIVERSE` plus up to 60 extra tickers, SPY filter, rule settings, `missing`. The first call after a restart takes ~5 s. `GET /api/swing/plan?symbol&dir&entry&stop&target&bars&sample` - past odds of one plan for the stock (`own`) and the whole list (`all`), 10-day range, 6 months of closes; 400 with a sentence when a level is on the wrong side.
 - `GET /api/sec/:ticker` - Dashboard Fundamentals tab from `sec_quarters`, else live SEC companyfacts (needs `SEC_USER_AGENT`); `source` stored / live / null with a `reason` (20-F filers, non-SEC tickers). 6 h cache. The Signa `/api/v1/fundamentals` call was dropped from `/api/stock/:symbol`.
 - `GET /health` - health check
 
@@ -375,6 +386,17 @@ Ports of the user's TradingView indicators in `/Users/longblack/local/developmen
 - **Weinstein stage (info row, `rules/stage.ts`):** weekly closes (Monday-based weeks), 30-week SMA, slope over 5 weeks with a +/-0.5% flat band; Stage 2 = above a rising MA, 4 = below a falling MA, otherwise 1 after a decline / 3 after an advance. A week is confirmed once `today` (ET) is in a later week or on its weekend. Shown on both Radar cards and as the Stage column of the DCA Zones table (`TickerReport.stage`). Never feeds `actions`: the 2026-11-29 study (trading-scripts `backtest/weinstein.mjs`) found Stage 4 exits trailed the Radar (S&P 11.4% vs 12.9%, 4x the sells) and waiting out Stage 4 before DCA fills cost ~7% a fill.
 - **Top-up:** S&P 500 close vs its 252-session closing high, 20% trigger; per ticker due when the price is at or below its 2X line. The 21-day spacing is the user's to track.
 - **Ticker list:** `signal.app_settings` key `rules` (`{ tickers }`), default SPY, QQQ; admins edit it on the page.
+
+### Swing Planner
+
+First tab of the Trades view: screener and trade planner on one page. The rule is Stat Swing from trading-scripts (`pine-scripts/swing/`, `backtest/swing-engine.mjs`); thresholds live in `SWING` (`swing/engine.ts`). When the script's rule changes, change these too.
+
+- **Signal:** 60-day log return / (60-day stdev x sqrt 60) above 1, close more than 1 stdev below its 10-day log average, SPY above its 200-day SMA (else BLOCKED). WATCH = dip above 0.5. Read from finished sessions only (`lastCompleteSession`); a stock without the latest session goes to `missing`. `price` may be today's moving price.
+- **Plan:** stop 4 ATR(14), target = stop distance x reward vs risk (1.5 / 2 / 3, default 2), sold at the next open after 40 bars. Reward vs risk is the same for every stock because both levels are multiples of ATR, so it is a setting, not a filter; plans of 1 or less are not offered.
+- **Track record:** that stock's past signals over 10 years, one trade at a time, without the SPY filter; needs 10 trades.
+- **Past odds:** the plan's stop and target as ATR multiples (rounded to 0.05), replayed from every past day (`any`) or from buy signals with the SPY filter open (`signal`). The all-stocks figure starts every 5th day and is cached for an hour. Shorts always use `any`.
+- **Size:** whole shares = min(account x risk % / loss per share, account x max % / price), computed in the browser.
+- **Study (trading-scripts `backtest/reward-risk.mjs`, 2026-12-29):** results table is `STUDY` in `frontend/src/lib/swing.ts`. A further target raised the average trade but not CAGR beyond noise; holding the whole list returned more than any plan. No sort column beat random order reliably (`backtest/screener.mjs`).
 
 ### Replay engine (release 2 step 3)
 
@@ -455,8 +477,8 @@ cd frontend && npm run build
 Run the test suite to catch regressions before committing:
 
 ```bash
-cd backend && npm test          # 543 tests - one-shot
-cd frontend && npm test         # 106 tests - one-shot
+cd backend && npm test          # 565 tests - one-shot
+cd frontend && npm test         # 119 tests - one-shot
 
 cd backend && npm run test:watch   # watch mode
 cd frontend && npm run test:watch  # watch mode
@@ -501,7 +523,7 @@ cd frontend && npm run test:watch  # watch mode
 | `backend/src/__tests__/leaps/paper.test.ts` | `bookState` (open cost, marks, realized, pending reservations), `stepPosition` (fill at ask, cash cut / cancel, half sale at bid, P&L across both halves, waiting order, runner peak, quality-break decision) |
 | `backend/src/__tests__/leaps/backtest.test.ts` | `modeledQuote` spread, `modeledIv` (regime clamp), episodes from SPY drawdowns, each stock book buys the eligible name next session and sells half on the recovery, IS / IQ always invested in their own index + rolls held > 12 months, per-book benchmark (IQ vs QQQ), T-bill interest on idle cash, summary half/runner split |
 | `backend/src/__tests__/leaps/runner.test.ts` | `parseLeapsRunRequest` (range, earliest start, future), `marketCapNow` (split scaling, no shares) |
-| `frontend/src/__tests__/lib/leaps.test.ts` | `pctTo` / `fmtLevel`, `fmtCap`, `sortScreen`, `positionReturnPct` (both halves), `positionStatus`, `mergeNamedCurves`, `buyAndHoldRows` (SPY / QQQ from run benchmarks), `indexAction` (buy, ordered, hold until roll date, roll) |
+| `frontend/src/__tests__/lib/leaps.test.ts` | `pctTo` / `fmtLevel`, `fmtCap`, `sortScreen`, `positionReturnPct` (both halves), `positionStatus`, `mergeNamedCurves`, `buyAndHoldRows` (SPY / QQQ from run benchmarks), `indexAction` (buy, ordered, hold until roll date, roll), `pausedNotice` |
 | `backend/src/__tests__/fundamentals/plan.test.ts` | `planSync` (suffix / non-SEC exclusions, new vs daily modes, re-added and removed tickers, dedupe), `needsFacts` (new filing, never fetched, full resync, excluded) |
 | `frontend/src/__tests__/lib/fundamentals.test.ts` | `fmtMoney`, `fmtRatioPct`, `fmtMargin`, `sortLeverage` (directions, rank order, missing values last, margin change, no mutation), `sortFcf` (QoQ / cash / ticker, missing last, no mutation), `growingFcf` (streak filter), FCF yield sort, `$T` formatting, `fmtMultiple`, `fmtMoneyOrDash` |
 | `backend/src/__tests__/lib/originAuth.test.ts` | `originAuthorized` (off without a secret, exact match, surrounding whitespace ignored, arrays rejected), `requireOriginAuth` (403 without header, pass with secret, `/health` exempt) |
@@ -511,6 +533,9 @@ cd frontend && npm run test:watch  # watch mode
 | `backend/src/__tests__/rules/report.test.ts` | `regimeReport` confirmed vs provisional month, weekly stage carried but never in `actions`, `tickerReport` stage, `topUpReport` 20% trigger, `tickerReport` top-up flag and distance to 2X, `actions` wording, `parseBls`, `parseTreasuryCsv`, `validateTickers` |
 | `backend/src/__tests__/fundamentals/snapshot.test.ts` | `secSnapshot`: TTM sums + margins, YoY growth, split-scaled market cap / P/E / P/S / FCF yield, broken quarter runs, 16-week Q4, loss (no P/E), stale flag, empty input |
 | `frontend/src/__tests__/lib/rules.test.ts` | `regimeTone`, `tierTone`, `stageTone`, `fmtStage`, price / signed % / month / day formatters, `parseTickerInput` |
+| `backend/src/__tests__/swing/engine.test.ts` | SMA / stdev / ATR like Pine, `simulate` (next-open fill, target, both-touched = stop, gap, bar limit, short + carry, unfinished vs unopenable), `pastTrades` never overlap, `trackRecord` 10-trade minimum |
+| `backend/src/__tests__/swing/screen.test.ts` | `stateOf`, `rowFor`, `oddsFor` (shares sum to 100, signal days with open filter), `quantile`, `likelyRange`, `marketFilter`, `parsePlan` errors, `parseSymbols` |
+| `frontend/src/__tests__/lib/swing.test.ts` | `ruleLevels`, `planMath`, `sizeTrade` (risk, per-stock cap, exact), `sortRows` (signals pinned, missing last), `readPrefs` fallbacks, formatters |
 | `backend/src/__tests__/lib/apiUsage.test.ts` | UTC day key, pending call accumulation per source |
 | `backend/src/__tests__/lib/gexParsing.test.ts` | `parseGexRawResponse`: Signa camelCase vs snake_case field fallback chains (`gammaFlipLevel`/`gamma_flip`/`gammaFlipPoint`, `callWall`/`call_wall`, `putWall`, `regimeAboveFlip`/`above_flip`/`aboveFlip`, `current_price`/`currentPrice`), per-expiry `rawLevels` preservation, cross-expiry strike aggregation, `net_gex` explicit vs sum-all-levels fallback vs null, zero-strike skip, symbol normalisation |
 

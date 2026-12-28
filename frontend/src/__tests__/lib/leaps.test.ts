@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { buyAndHoldRows, fmtCap, fmtLevel, indexAction, mergeNamedCurves, pctTo, positionReturnPct, positionStatus, sortScreen } from '../../lib/leaps';
+import { buyAndHoldRows, fmtCap, fmtLevel, indexAction, mergeNamedCurves, pausedNotice, pctTo, positionReturnPct, positionStatus, sortScreen } from '../../lib/leaps';
 import type { LeapsScreenRow, LeapsSummary } from '../../types/leaps';
+
+describe('pausedNotice', () => {
+  it('names the data date while the daily update is paused', () => {
+    expect(pausedNotice(true, '2026-11-27')!.title).toBe('Paused: data from Nov 27, 2026');
+    expect(pausedNotice(true, null)!.title).toBe('Paused: no data yet');
+  });
+  it('is silent when the update runs, or on an older backend without the field', () => {
+    expect(pausedNotice(false, '2026-11-27')).toBeNull();
+    expect(pausedNotice(undefined, '2026-11-27')).toBeNull();
+  });
+});
 
 describe('pctTo / fmtLevel', () => {
   it('gives the % move from the price to the level', () => {

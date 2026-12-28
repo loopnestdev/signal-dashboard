@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { C } from '../lib/colors';
 import { fetchLeaps, fetchLeapsRun, fetchLeapsRuns, startLeapsBacktest } from '../lib/api';
-import { buyAndHoldRows, fmtCap, fmtLevel, indexAction, mergeNamedCurves, positionReturnPct, positionStatus, sortScreen, type IndexAction } from '../lib/leaps';
+import { buyAndHoldRows, fmtCap, fmtLevel, indexAction, mergeNamedCurves, pausedNotice, positionReturnPct, positionStatus, sortScreen, type IndexAction } from '../lib/leaps';
 import { fmtPct, fmtUsd } from '../lib/performance';
 import { supabase } from '../lib/supabase';
 import type { LeapsBook, LeapsContract, LeapsMarketState, LeapsPosition, LeapsResponse, LeapsRunDetail, LeapsRunsResponse, LeapsScreenRow } from '../types/leaps';
@@ -583,17 +583,21 @@ export function LeapsView({ canRun, onAnalyze }: { canRun: boolean; onAnalyze: (
   const closed = (data?.positions ?? []).filter(p => p.status === 'closed' || p.status === 'cancelled');
   const stockRows = (data?.screen ?? []).filter(r => !INDEX_SYMBOLS.has(r.symbol));
   const eligible = stockRows.filter(r => r.eligible).length;
+  const paused = pausedNotice(data?.paused, data?.market?.trade_date);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <div style={{ fontSize: '22px', fontWeight: 700, color: C.ink }}>LEAPS</div>
-        <div style={{ fontSize: '13px', color: C.inkSec, marginTop: 4, lineHeight: 1.5 }}>
-          Long-dated calls (15-27 months) on large, profitable companies, bought only when the market is down. Sell half at +100%, let the rest run.
-          Rules: <span className="tnum">docs/leaps-rules.md</span>{data ? ` v${data.rulesVersion}` : ''}.
-        </div>
+      <div style={{ fontSize: '13px', color: C.inkSec, lineHeight: 1.5 }}>
+        Long-dated calls (15-27 months) on large, profitable companies, bought only when the market is down. Sell half at +100%, let the rest run.
+        Rules: <span className="tnum">docs/leaps-rules.md</span>{data ? ` v${data.rulesVersion}` : ''}.
       </div>
       {error && <div style={{ fontSize: '13px', color: C.bear }}>{error}</div>}
+      {paused && (
+        <div role="status" style={{ background: C.warnBg, border: `1px solid ${C.warnBorder}`, borderRadius: 12, padding: '12px 16px', lineHeight: 1.5 }}>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: C.warn }}>{paused.title}</div>
+          <div style={{ fontSize: '13px', color: C.inkSec, marginTop: 2 }}>{paused.text}</div>
+        </div>
+      )}
       {data && <MarketCard data={data} />}
 
       {data && (

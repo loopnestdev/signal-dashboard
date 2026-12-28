@@ -18,8 +18,9 @@ import { PlaybookView } from './components/PlaybookView';
 import { DataCollectionView } from './components/DataCollectionView';
 import { SettingsView } from './components/SettingsView';
 import { FundamentalsView } from './components/FundamentalsView';
-import { LeapsView } from './components/LeapsView';
 import { RulesView } from './components/RulesView';
+import { TradesView } from './components/TradesView';
+import type { TradesTab } from './components/TradesView';
 import { SectorSkeleton } from './components/Skeleton';
 import { Sidebar } from './components/layout/Sidebar';
 import type { View } from './components/layout/Sidebar';
@@ -44,6 +45,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<View>('rules');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StockTab>('technical');
+  const [tradesTab, setTradesTab] = useState<TradesTab>('swing');
 
   useEffect(() => { setActiveTab('technical'); }, [activeTicker]);
 
@@ -313,12 +315,18 @@ export default function App() {
                 <RulesView canEdit={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
               )}
 
-              {activeView === 'fundamentals' && (
-                <FundamentalsView canSync={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
+              {activeView === 'trades' && (
+                <TradesView
+                  tab={tradesTab}
+                  onTabChange={setTradesTab}
+                  watchlist={groups.flatMap(g => g.tickers)}
+                  canRun={!supabaseEnabled || isAdmin}
+                  onAnalyze={analyze}
+                />
               )}
 
-              {activeView === 'leaps' && (
-                <LeapsView canRun={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
+              {activeView === 'fundamentals' && (
+                <FundamentalsView canSync={!supabaseEnabled || isAdmin} onAnalyze={analyze} />
               )}
 
               {/* Playbook view */}

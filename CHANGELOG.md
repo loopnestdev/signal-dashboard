@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.18.0] - 2026-12-29
+
+### Added - Trades page with the Swing Planner
+
+- **Trades** is a new menu item below Rules, with one tab per strategy. The first tab is **Swing Planner**: a stock screener and a trade planner on one page, on free Yahoo daily prices (no TradingView needed).
+  - Screener: about 120 large US stocks plus your watchlist and any ticker you type, with signal (BUY / WATCH / BLOCKED / WAIT), stop, target, shares and track record. Click a column to sort; filter by signal or by your own stocks.
+  - Planner: click a stock and it opens beside the table with that stock's levels filled in. Change entry, stop, target, days or direction to see reward vs risk, shares, loss and gain in dollars, the likely 10-day range, and how often the same plan reached its target or stop in the past, for that stock and for all stocks.
+  - Reward vs risk is 1.5, 2 or 3 (default 2). A plan you edit below 1 shows a warning.
+- The rule is Stat Swing from trading-scripts; the port gave the same result as the backtest engine on 126,944 of 126,944 trades. Reward vs risk study: trading-scripts `backtest/reward-risk.mjs`; its results are at the bottom of the page.
+- Account size, risk and typed tickers are saved in the browser only.
+- API: `GET /api/swing`, `GET /api/swing/plan`.
+
+### Changed
+
+- **LEAPS moved under Trades** as the second tab; its own menu item is gone.
+- **LEAPS shows a paused notice** with the date of its data while the daily update is switched off (Cboe refuses option-price requests). It disappears when the `leaps` job is no longer in `PAUSED_JOBS`. API: `paused` in `GET /api/leaps`.
+
+---
+
 ## [1.17.0] - 2026-12-25
 
 ### Changed

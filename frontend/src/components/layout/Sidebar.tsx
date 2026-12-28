@@ -2,20 +2,20 @@ import { useState, type KeyboardEvent } from 'react';
 import {
   LayoutDashboard, TrendingUp, Map,
   Plus, X, ChevronRight, LogOut, LogIn, BookOpen,
-  Sun, Moon, Pencil, Database, Settings, Building2, Hourglass, ListChecks,
+  Sun, Moon, Pencil, Database, Settings, Building2, ListChecks, Crosshair,
 } from 'lucide-react';
 import { C } from '../../lib/colors';
 import type { WatchlistGroup } from '../../hooks/useWatchlist';
 
-export type View = 'rules' | 'dashboard' | 'market' | 'sector-map' | 'playbook' | 'fundamentals' | 'leaps' | 'data-collection' | 'settings';
+export type View = 'rules' | 'trades' | 'dashboard' | 'market' | 'sector-map' | 'playbook' | 'fundamentals' | 'data-collection' | 'settings';
 
 const NAV = [
   { id: 'rules' as View,        label: 'Rules',           Icon: ListChecks },
+  { id: 'trades' as View,       label: 'Trades',          Icon: Crosshair },
   { id: 'dashboard' as View,    label: 'Dashboard',       Icon: LayoutDashboard },
   { id: 'market' as View,       label: 'Market Analysis', Icon: TrendingUp },
   { id: 'sector-map' as View,   label: 'Sectors',         Icon: Map },
   { id: 'fundamentals' as View, label: 'Fundamentals',    Icon: Building2 },
-  { id: 'leaps' as View,        label: 'LEAPS',           Icon: Hourglass },
   { id: 'playbook' as View,     label: 'Playbook',         Icon: BookOpen },
   { id: 'data-collection' as View, label: 'Data Collection', Icon: Database },
   { id: 'settings' as View,     label: 'Settings',        Icon: Settings },

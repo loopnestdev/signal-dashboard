@@ -124,6 +124,9 @@ signal-dashboard/
 |   |   |   +-- AlertBanner.tsx        # FOMC / VIX spike alerts
 |   |   |   +-- AuthButton.tsx         # Google sign-in / sign-out pill + pending badge
 |   |   |   +-- FundamentalsView.tsx   # SEC operating leverage + free cash flow tabs for moat-finder tickers
+|   |   |   +-- TradesView.tsx         # Trades page: one tab per strategy
+|   |   |   +-- SwingView.tsx          # Swing Planner tab: screener table and study results
+|   |   |   +-- SwingPlanner.tsx       # Trade planner for the picked stock
 |   |   |   +-- RulesView.tsx          # Rules home page: regime, top-up, DCA lines, to-do list
 |   |   |   +-- SecFundamentalsPanel.tsx # Dashboard Fundamentals tab from SEC filings
 |   |   |   +-- SectorHeatmap.tsx      # Sectors + accordion sub-sectors
@@ -157,6 +160,7 @@ signal-dashboard/
 |   |   +-- routes/
 |   |   |   +-- market.ts              # GET /api/market-data, POST /api/refresh
 |   |   |   +-- stock.ts               # GET /api/stock/:symbol
+|   |   |   +-- swing.ts               # GET /api/swing, GET /api/swing/plan
 |   |   |   +-- rules.ts               # GET /api/rules, PUT /api/rules/tickers (admin)
 |   |   |   +-- sec.ts                 # GET /api/sec/:ticker
 |   |   +-- rules/                     # Bear Market Radar, DCA Zones, top-up (pure) + free data loaders
@@ -407,7 +411,7 @@ Then run [`supabase/migrations/20261007_backtest_runs.sql`](supabase/migrations/
 
 Then run [`supabase/migrations/20261021_sec_fundamentals.sql`](supabase/migrations/20261021_sec_fundamentals.sql): `sec_companies` (each moat-finder ticker's SEC classification and newest filing) and `sec_quarters` (permanent quarterly revenue + operating income history) behind the **Fundamentals** view. Load everything once with `cd backend && npm run fundamentals -- full` (about 200 SEC requests, ~1 minute) or the page's **Re-download all** button (admins).
 
-Then run [`supabase/migrations/20261025_leaps.sql`](supabase/migrations/20261025_leaps.sql): the **LEAPS** view's tables (`leaps_market`, `leaps_screen`, `leaps_quotes`, `leaps_positions`, `leaps_runs`, `leaps_trades`, `leaps_equity`) plus `net_income` and `diluted_shares` columns on `sec_quarters`, then [`supabase/migrations/20261025_leaps_index_book.sql`](supabase/migrations/20261025_leaps_index_book.sql) (index book, `leaps_interest`, and the `grid` flag for the daily LEAPS research quotes), then [`supabase/migrations/20261025_leaps_split_index_books.sql`](supabase/migrations/20261025_leaps_split_index_books.sql) (index books IS / IQ). The SEC sync now also covers the LEAPS candidate list (`backend/src/leaps/universe.ts`, ~120 large caps), so run `npm run fundamentals -- full` once more to load their history and the new columns. The collector's `leaps` job screens the list, records real Cboe LEAPS quotes and runs the paper books. It is paused (not scheduled) because Cboe has refused option-quote requests since 2026-11-20; run it by hand with `npm run collect -- leaps`. Backtest: `npm run leaps -- [--from 2016-10-25] [--to YYYY-MM-DD] [--book L1|L2|L3|IS|IQ|all] [--save] [--trades]`, or **Run backtest** on the LEAPS page (admins).
+Then run [`supabase/migrations/20261025_leaps.sql`](supabase/migrations/20261025_leaps.sql): the **LEAPS** tab's tables (Trades page) (`leaps_market`, `leaps_screen`, `leaps_quotes`, `leaps_positions`, `leaps_runs`, `leaps_trades`, `leaps_equity`) plus `net_income` and `diluted_shares` columns on `sec_quarters`, then [`supabase/migrations/20261025_leaps_index_book.sql`](supabase/migrations/20261025_leaps_index_book.sql) (index book, `leaps_interest`, and the `grid` flag for the daily LEAPS research quotes), then [`supabase/migrations/20261025_leaps_split_index_books.sql`](supabase/migrations/20261025_leaps_split_index_books.sql) (index books IS / IQ). The SEC sync now also covers the LEAPS candidate list (`backend/src/leaps/universe.ts`, ~120 large caps), so run `npm run fundamentals -- full` once more to load their history and the new columns. The collector's `leaps` job screens the list, records real Cboe LEAPS quotes and runs the paper books. It is paused (not scheduled) because Cboe has refused option-quote requests since 2026-11-20; run it by hand with `npm run collect -- leaps`. Backtest: `npm run leaps -- [--from 2016-10-25] [--to YYYY-MM-DD] [--book L1|L2|L3|IS|IQ|all] [--save] [--trades]`, or **Run backtest** on the LEAPS page (admins).
 
 Then run [`supabase/migrations/20261026_dp_ext_hours.sql`](supabase/migrations/20261026_dp_ext_hours.sql): the `is_ext_hours` column on `dp_prints` for Signa's extended-hours flag on dark pool prints.
 
@@ -651,10 +655,10 @@ Cloudflare Pages is automatically behind Cloudflare's WAF. For additional protec
 The project includes a Vitest test suite covering all business-critical logic. Run tests before pushing changes.
 
 ```bash
-# Run all backend tests (525 tests)
+# Run all backend tests (565 tests)
 cd backend && npm test
 
-# Run all frontend tests (103 tests)
+# Run all frontend tests (119 tests)
 cd frontend && npm test
 
 # Watch mode during development
@@ -719,6 +723,14 @@ Data collector health for the Data Collection view: whether recording is enabled
 ### `GET /api/rules`
 
 The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last month-end, `provisional` row for the current month as if it closed today, last 24 months of `history`, `lastInversion`, `stage`: Weinstein weekly stage from the 30-week average - `confirmed` last completed week and `provisional` this week with close, average, 5-week slope % and stage 1-4, plus `since` / `weeks` of the current run; info only), `topUp` (S&P 500 drawdown from its 52-week closing high vs the 20% trigger), `tickers` (DCA Zones per ticker: price, score, tier, verdict label, 2X / 3X / 4X / trim lines, Buy Zone / Smart Money prices, distance to 2X, `topUpDue`, `stage`: the same Weinstein weekly stage report as the indices), `tickerList`, `actions` (plain to-do sentences) and data `notes`. Data: Yahoo daily bars (`^GSPC`, `^NDX`, `^TNX`, `^IRX`, tickers), the BLS unemployment rate (v1 API, no key, cached 12 hours) and the US Treasury's daily par yields for the month-end 10y-3m curve (no key, cached 12 hours; `^TNX` / `^IRX` only fill months it did not answer for). BEAR clears only on a month-end close at or above the 10-month average. Cached 30 minutes.
+
+### `GET /api/swing`
+
+The Swing Planner screener: one row per stock (about 120 large US stocks, plus `?extra=TER,ASML` for up to 60 more) with `state` (BUY / WATCH / BLOCKED / WAIT), price, ATR, 12-1 and 6 month return, trend, dip and the past record per reward vs risk (1.5, 2, 3); the SPY 200-day filter; and `missing` tickers. Signals use the last finished session. Data: Yahoo daily bars, 10 years, kept in memory and refreshed every 30 minutes; the first request after a restart takes about 5 seconds.
+
+### `GET /api/swing/plan`
+
+Past odds of one plan: `symbol`, `dir` (long / short), `entry`, `stop`, `target`, `bars` (5-120), `sample` (`any` day or buy `signal` days). Returns how often the target or the stop came first, the winning %, the average result in R after costs and typical days held, for the stock and for the whole list, plus the likely 10-day range and 6 months of closes. 400 when a level is on the wrong side of the entry, 404 without price history.
 
 ### `PUT /api/rules/tickers` (admin)
 

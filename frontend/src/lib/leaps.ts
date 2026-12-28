@@ -1,6 +1,7 @@
+import { fmtDay } from './rules';
 import type { LeapsPosition, LeapsScreenRow, LeapsSummary } from '../types/leaps';
 
-// Pure helpers for the LEAPS page.
+// Pure helpers for the LEAPS tab.
 
 // % the stock must move from `price` to reach `level`.
 export function pctTo(price: number | null, level: number | null): number | null {
@@ -80,6 +81,16 @@ export interface IndexAction {
   action: 'buy' | 'ordered' | 'hold' | 'roll';
   label: string;
   detail: string;
+}
+
+export function pausedNotice(paused: boolean | undefined, tradeDate: string | null | undefined): { title: string; text: string } | null {
+  if (!paused) return null;
+  const why = 'The daily update is switched off because Cboe stopped giving out option prices.';
+  if (!tradeDate) return { title: 'Paused: no data yet', text: why };
+  return {
+    title: `Paused: data from ${fmtDay(tradeDate)}`,
+    text: `${why} The market condition, proposed trades and paper positions below are from that day, so don't act on them as today's advice.`,
+  };
 }
 
 // What an index book (IS / IQ) wants done today, from its paper position: the same step applies to a real account.
