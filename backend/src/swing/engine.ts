@@ -9,7 +9,9 @@ export const SWING = {
   atrBars: 14,
   stopAtr: 4,
   maxBars: 40,
-  rewardRisks: [1.5, 2, 3],
+  rewardRisks: [0.5, 0.75, 1, 1.5, 2, 3],
+  maxStops: [15, 20, 25, 100],
+  maxStopDefault: 100,
   marketSma: 200,
   costPerSide: 0.0005,
   shortCarryPerBar: 0.01 / 252,
@@ -31,7 +33,8 @@ export interface Series {
   dip: number[];
 }
 
-export interface PlanShape { dir: 1 | -1; stopAtr: number; targetAtr: number; maxBars: number }
+// `maxStopPct` pulls in a stop further than that % of the signal close, and the target by the same factor, so reward vs risk stays the same
+export interface PlanShape { dir: 1 | -1; stopAtr: number; targetAtr: number; maxBars: number; maxStopPct?: number }
 export type ExitReason = 'stop' | 'target' | 'time';
 export interface Trade { signal: number; exit: number; bars: number; r: number; why: ExitReason }
 
@@ -100,10 +103,12 @@ export function simulate(s: Series, i: number, plan: PlanShape): Trade | null | 
   const { dir } = plan;
   if (e >= s.n || !(s.atr[i] > 0)) return null;
   const px = s.o[e];
-  const dist = plan.stopAtr * s.atr[i];
+  const wide = plan.stopAtr * s.atr[i];
+  const pull = plan.maxStopPct ? Math.min(1, (plan.maxStopPct * s.c[i]) / 100 / wide) : 1;
+  const dist = wide * pull;
   if (!(dist > 0) || dist / px > 0.95) return null;
   const sl = px - dir * dist;
-  const tp = px + dir * plan.targetAtr * s.atr[i];
+  const tp = px + dir * plan.targetAtr * s.atr[i] * pull;
   for (let j = e; j < s.n; j++) {
     const adverse = dir > 0 ? s.l[j] : s.h[j];
     const good = dir > 0 ? s.h[j] : s.l[j];

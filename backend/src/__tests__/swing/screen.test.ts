@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { marketFilter } from '../../swing/data.js';
 import { toSeries, type Bar } from '../../swing/engine.js';
-import { likelyRange, oddsFor, parsePlan, parseSymbols, quantile, rowFor, stateOf } from '../../swing/screen.js';
+import { likelyRange, oddsFor, parseMaxStop, parsePlan, parseSymbols, quantile, ratioPlans, rowFor, stateOf } from '../../swing/screen.js';
 
 const day = (i: number) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10);
 const make = (n: number, f: (i: number) => number): Bar[] => Array.from({ length: n }, (_, i) => { const c = f(i); return { date: day(i), open: c, high: c * 1.01, low: c * 0.99, close: c }; });
@@ -25,7 +25,7 @@ describe('rowFor', () => {
     expect(row.price).toBe(999);
     expect(row.mom12).toBeCloseTo((wave[478].close / wave[247].close - 1) * 100, 10);
     expect(row.mom6).toBeCloseTo((wave[499].close / wave[373].close - 1) * 100, 10);
-    expect(Object.keys(row.records).sort()).toEqual(['1.5', '2', '3']);
+    expect(Object.keys(row.records).sort()).toEqual(['0.5', '0.75', '1', '1.5', '2', '3']);
   });
   it('is null with too little history, and blank for a missing 12 months', () => {
     expect(rowFor(toSeries('T', wave.slice(0, 40)), 1, true)).toBeNull();
@@ -85,6 +85,19 @@ describe('parsePlan', () => {
     expect(parsePlan({ ...q, entry: 'x' }).error).toMatch(/above 0/);
     expect(parsePlan({ ...q, bars: '400' }).error).toMatch(/5 to 120/);
     expect(parsePlan({ ...q, symbol: '../x' }).error).toBe('invalid ticker');
+  });
+});
+
+describe('ratioPlans / parseMaxStop', () => {
+  it('moves only the target, and drops a short target at or below zero', () => {
+    expect(ratioPlans({ dir: 1, entry: 100, stop: 90 }).map(x => x.target)).toEqual([105, 107.5, 110, 115, 120, 130]);
+    expect(ratioPlans({ dir: -1, entry: 100, stop: 150 }).map(x => x.rewardRisk)).toEqual([0.5, 0.75, 1, 1.5]);
+  });
+  it('accepts only the offered limits', () => {
+    expect(parseMaxStop('15')).toBe(15);
+    expect(parseMaxStop('100')).toBe(100);
+    expect(parseMaxStop('7')).toBe(100);
+    expect(parseMaxStop(undefined)).toBe(100);
   });
 });
 

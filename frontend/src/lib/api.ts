@@ -117,14 +117,14 @@ export async function fetchSecSnapshot(ticker: string): Promise<SecResponse> {
   return res.json() as Promise<SecResponse>;
 }
 
-export async function fetchSwing(extra: string[]): Promise<SwingResponse> {
-  const res = await fetch(`${BASE}/api/swing${extra.length ? `?extra=${encodeURIComponent(extra.join(','))}` : ''}`);
+export async function fetchSwing(extra: string[], maxStopPct: number): Promise<SwingResponse> {
+  const res = await fetch(`${BASE}/api/swing?maxStop=${maxStopPct}${extra.length ? `&extra=${encodeURIComponent(extra.join(','))}` : ''}`);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
   return res.json() as Promise<SwingResponse>;
 }
 
 export async function fetchSwingPlan(
-  p: { symbol: string; dir: Direction; entry: number; stop: number; target: number; bars: number; sample: Sample },
+  p: { symbol: string; dir: Direction; entry: number; stop: number; target: number; bars: number; sample: Sample; compare?: 1 },
   signal: AbortSignal,
 ): Promise<SwingPlanResponse> {
   const q = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]));

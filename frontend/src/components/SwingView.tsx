@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { fetchSwing } from '../lib/api';
 import { C } from '../lib/colors';
 import { fmtDay, fmtPrice, fmtSignedPct } from '../lib/rules';
-import { fmtR, loadPrefs, recordOf, ruleLevels, savePrefs, sizeTrade, sortRows, STUDY, stateTone, type SortKey, type SwingPrefs } from '../lib/swing';
+import { fmtR, loadPrefs, recordOf, ruleLevels, savePrefs, shown, sizeTrade, sortRows, STUDY, stateTone, type Show, type SortKey, type SwingPrefs } from '../lib/swing';
 import type { SwingResponse, SwingRow } from '../types/swing';
 import { InfoTip } from './InfoTip';
 import { Segments, SwingPlanner } from './SwingPlanner';
@@ -11,10 +11,10 @@ const label = { fontSize: '11px', letterSpacing: '0.08em', fontWeight: 600, colo
 const head = { ...label, fontSize: '10px', padding: '8px 10px', borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' as const };
 const cell = { padding: '9px 10px', borderBottom: `1px solid ${C.border}`, fontSize: '13px', color: C.inkSec, whiteSpace: 'nowrap' as const, textAlign: 'right' as const };
 const card = { background: C.canvas, border: `1px solid ${C.border}`, borderRadius: 14, padding: '18px 20px', boxShadow: C.s1 };
+const STOP_TIP = 'The stop sits 4 average daily moves away. On a very jumpy stock that can be half the price, so this holds it closer and moves the target in with it.\n\nYour loss in dollars at the stop stays about the same, because a closer stop buys more shares. A closer stop is hit more often.';
 const NARROW = '(max-width: 1240px)';
 
-interface Column { key: string; name: string; sort?: SortKey; compact?: boolean; left?: boolean; tip?: string; show: (r: SwingRow) => ReactNode }
-type Show = 'all' | 'watch' | 'buy';
+interface Column { key: string; name: string; sort?: SortKey; compact?: boolean; left?: boolean; tip?: string; ratio?: number; show: (r: SwingRow) => ReactNode }
 type List = 'all' | 'mine';
 
 function NumberField({ name, value, min, max, step, onChange, tip, width = 92 }: { name: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; tip?: string; width?: number }) {
@@ -39,7 +39,7 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
   const [data, setData] = useState<SwingResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'mom12', desc: true });
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean; ratio?: number }>({ key: 'mom12', desc: true });
   const [pin, setPin] = useState(true);
   const [show, setShow] = useState<Show>('all');
   const [list, setList] = useState<List>('all');
@@ -58,7 +58,7 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
     const id = ++latest.current;
     setLoading(true);
     try {
-      const next = await fetchSwing([...mine]);
+      const next = await fetchSwing([...mine], prefs.maxStopPct);
       if (id !== latest.current) return;
       setData(next);
       setError(null);
@@ -67,7 +67,7 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [mine]);
+  }, [mine, prefs.maxStopPct]);
   useEffect(() => { void load(); }, [load]);
 
   const pick = (symbol: string) => {
@@ -82,7 +82,11 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
     setTyped('');
   };
 
-  const rr = data?.rule.rewardRisks.includes(prefs.rewardRisk) ? prefs.rewardRisk : 2;
+  const { compare } = prefs;
+  const rr = !compare && data?.rule.rewardRisks.includes(prefs.rewardRisk) ? prefs.rewardRisk : 2;
+  // The All view has one profit factor column per ratio and no win % or average trade to sort by
+  const sortKey: SortKey = compare && (sort.key === 'winPct' || sort.key === 'avgR') ? 'mom12' : sort.key;
+  const sortRatio = compare ? sort.ratio ?? 2 : rr;
   const open = picked !== null;
   const row = data?.rows.find(r => r.symbol === picked) ?? null;
   const levels = (r: SwingRow) => ruleLevels(r.price, r.atr, 'long', rr, data!.rule);
@@ -101,30 +105,40 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
         return <span style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.04em', padding: '3px 10px', borderRadius: 9999, color: t.color, background: t.bg, border: `1px solid ${t.border}` }}>{r.state}</span>;
       },
     },
-    { key: 'price', name: 'Price', sort: 'price', compact: true, show: r => fmtPrice(r.price) },
-    { key: 'stop', name: 'Stop', sort: 'stopPct', tip: '4 times the average daily move below the price. Sorts by distance in %.', show: r => <span title={awayPct(r, levels(r).stop)}>{fmtPrice(levels(r).stop)}</span> },
-    { key: 'target', name: 'Target', tip: 'The stop distance times the reward vs risk you chose.', show: r => <span title={awayPct(r, levels(r).target)}>{fmtPrice(levels(r).target)}</span> },
+    { key: 'price', name: 'Price', sort: 'price', compact: !compare, show: r => fmtPrice(r.price) },
+    { key: 'stop', name: 'Stop', sort: 'stopPct', tip: '4 times the average daily move below the price, held to your widest stop. Sorts by how much the stock moves.', show: r => <span title={awayPct(r, levels(r).stop)}>{fmtPrice(levels(r).stop)}</span> },
+    ...(compare ? [] : [{ key: 'target', name: 'Target', tip: 'The stop distance times the reward vs risk you chose.', show: (r: SwingRow) => <span title={awayPct(r, levels(r).target)}>{fmtPrice(levels(r).target)}</span> }]),
     { key: 'shares', name: 'Shares', tip: 'Whole shares that keep the loss at the stop within your risk per trade, and the position within your per-stock limit.', show: r => sizeTrade(prefs, r.price, r.price - levels(r).stop).shares.toLocaleString() },
-    { key: 'mom12', name: '12-1 mo', sort: 'mom12', compact: true, tip: 'Price change over the past year, skipping the latest month. It came closest to beating a random order in the backtest, but not reliably.', show: r => fmtSignedPct(r.mom12, 0) },
+    { key: 'mom12', name: '12-1 mo', sort: 'mom12', compact: !compare && show !== 'rising', tip: 'Price change over the past year, skipping the latest month. It came closest to beating a random order in the backtest, but not reliably.', show: r => fmtSignedPct(r.mom12, 0) },
     { key: 'mom6', name: '6 mo', sort: 'mom6', show: r => fmtSignedPct(r.mom6, 0) },
-    { key: 'trend', name: 'Trend', sort: 'trend', tip: '60-day rise compared with how much the stock normally moves. Above 1 counts as rising.', show: r => r.trend.toFixed(2) },
-    { key: 'dip', name: 'Dip', sort: 'dip', tip: 'How far the close is below its 10-day average, in standard deviations. Above 1 is a buy, above 0.5 is a watch. Negative means above the average.', show: r => r.dip.toFixed(2) },
-    { key: 'pf', name: 'Profit factor', sort: 'profitFactor', compact: true, tip: "Money won divided by money lost on this stock's past signals (10 years, after costs). Higher is better, but in the backtest it said nothing about the next trade.", show: r => recordOf(r, rr).profitFactor?.toFixed(2) ?? '-' },
+    { key: 'trend', name: 'Trend', sort: 'trend', compact: show === 'rising' && !compare, tip: '60-day rise compared with how much the stock normally moves. Above 1 counts as rising.', show: r => r.trend.toFixed(2) },
+    { key: 'dip', name: 'Dip', sort: 'dip', compact: show === 'rising' && !compare, tip: 'How far the close is below its 10-day average, in standard deviations. Above 1 is a buy, above 0.5 is a watch. Negative means above the average.', show: r => r.dip.toFixed(2) },
+    ...(compare ? data?.rule.rewardRisks.map((x): Column => ({
+      key: `pf${x}`, name: `PF ${x}`, sort: 'profitFactor', ratio: x, compact: true,
+      tip: `Profit factor with reward vs risk ${x}: money won divided by money lost on this stock's past signals (10 years, after costs).`,
+      show: r => recordOf(r, x).profitFactor?.toFixed(2) ?? '-',
+    })) ?? [] : [
+    { key: 'pf', name: 'Profit factor', sort: 'profitFactor', compact: true, tip: "Money won divided by money lost on this stock's past signals (10 years, after costs). Higher is better, but in the backtest it said nothing about the next trade.", show: (r: SwingRow) => recordOf(r, rr).profitFactor?.toFixed(2) ?? '-' },
     {
       key: 'win', name: 'Win %', sort: 'winPct', compact: true,
       tip: 'Share of past signals on this stock that ended in profit, and how many there were. Sorting by it did no better than chance.',
       show: r => { const t = recordOf(r, rr); return <>{t.winPct !== null ? `${t.winPct.toFixed(0)}%` : '-'} <span style={{ color: C.inkMute, fontSize: '11px' }}>of {t.trades}</span></>; },
     },
     { key: 'avgR', name: 'Avg trade', sort: 'avgR', tip: 'Average past result after costs. 1 R is the money lost at the stop.', show: r => fmtR(recordOf(r, rr).avgR) },
+    ] satisfies Column[]),
   ];
-  const visible = open ? columns.filter(c => c.compact || (c.sort && c.sort === sort.key)) : columns;
+  const visible = open ? columns.filter(c => c.compact || (c.sort && c.sort === sortKey)) : columns;
 
   const rows = useMemo(() => {
-    const kept = (data?.rows ?? []).filter(r => (list === 'all' || mine.has(r.symbol)) && (show === 'all' || r.state === 'BUY' || (show === 'watch' && r.state === 'WATCH')));
-    return sortRows(kept, sort.key, sort.desc, rr, pin);
-  }, [data, list, show, sort, rr, pin, mine]);
+    const kept = (data?.rows ?? []).filter(r => (list === 'all' || mine.has(r.symbol)) && shown(r, show, data!.rule.trendMin));
+    return sortRows(kept, sortKey, sort.desc, sortRatio, pin);
+  }, [data, list, show, sortKey, sort.desc, sortRatio, pin, mine]);
   const count = (s: SwingRow['state']) => data?.rows.filter(r => r.state === s).length ?? 0;
-  const clickSort = (key: SortKey) => setSort(s => ({ key, desc: s.key === key ? !s.desc : key !== 'symbol' }));
+  const risingCount = data?.rows.filter(r => shown(r, 'rising', data.rule.trendMin)).length ?? 0;
+  // Rising opens with the deepest dip first: those stocks are the closest to a buy signal
+  const pickShow = (s: Show) => { setShow(s); if (s === 'rising') setSort({ key: 'dip', desc: true }); };
+  const isSorted = (c: Column) => c.sort !== undefined && c.sort === sortKey && (c.ratio === undefined || c.ratio === sortRatio);
+  const clickSort = (c: Column) => setSort({ key: c.sort!, ratio: c.ratio, desc: isSorted(c) ? !sort.desc : c.sort !== 'symbol' });
 
   return (
     <div>
@@ -152,8 +166,12 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
 
           <div style={{ ...card, padding: '14px 20px', display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div>
-              <div style={{ fontSize: '12px', color: C.inkMute, marginBottom: 4 }}>Reward vs risk<InfoTip tip="How far the target is compared with the stop. The stop stays at 4 times the average daily move. Plans of 1 or less are not offered." /></div>
-              <Segments<number> label="Reward vs risk" value={rr} options={data.rule.rewardRisks.map(x => ({ id: x, text: String(x) }))} onChange={v => update({ rewardRisk: v })} />
+              <div style={{ fontSize: '12px', color: C.inkMute, marginBottom: 4 }}>Reward vs risk<InfoTip tip="How far the target is compared with the stop. 2 means the target is twice as far away as the stop. Below 1 the stop is further away than the target: more winners, but each loss costs more than a win makes.\n\nAll puts every ratio side by side." /></div>
+              <Segments<number> label="Reward vs risk" value={compare ? 0 : rr} options={[...data.rule.rewardRisks.map(x => ({ id: x, text: String(x) })), { id: 0, text: 'All' }]} onChange={v => update(v === 0 ? { compare: true } : { compare: false, rewardRisk: v })} />
+            </div>
+            <div>
+              <div style={{ fontSize: '12px', color: C.inkMute, marginBottom: 4 }}>Widest stop<InfoTip tip={STOP_TIP} /></div>
+              <Segments<number> label="Widest stop" value={data.rule.maxStopPct} options={data.rule.maxStops.map(x => ({ id: x, text: x < 100 ? `${x}%` : 'No limit' }))} onChange={v => update({ maxStopPct: v })} />
             </div>
             <NumberField name="Account ($)" value={prefs.account} min={1} max={1e9} step={500} width={110} onChange={account => update({ account })} />
             <NumberField name="Risk per trade (%)" value={prefs.riskPct} min={0.1} max={10} step={0.1} onChange={riskPct => update({ riskPct })} tip="Share of the account you accept losing if the stop is hit." />
@@ -163,22 +181,27 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
           <div className={`swing-grid${open ? ' open' : ''}`}>
             <div style={{ ...card, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-                <Segments<Show> label="Signals to show" value={show} options={[{ id: 'all', text: 'All' }, { id: 'watch', text: `Buy and watch (${count('BUY') + count('WATCH')})` }, { id: 'buy', text: `Buy (${count('BUY')})` }]} onChange={setShow} />
+                <Segments<Show> label="Signals to show" value={show} options={[{ id: 'all', text: 'All' }, { id: 'rising', text: `Rising (${risingCount})` }, { id: 'watch', text: `Buy and watch (${count('BUY') + count('WATCH')})` }, { id: 'buy', text: `Buy (${count('BUY')})` }]} onChange={pickShow} />
                 <Segments<List> label="Stocks to show" value={list} options={[{ id: 'all', text: 'All stocks' }, { id: 'mine', text: 'My stocks' }]} onChange={setList} />
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: C.inkMute, cursor: 'pointer' }}>
                   <input type="checkbox" checked={pin} onChange={e => setPin(e.target.checked)} /> Signals on top
                 </label>
               </div>
+              {show === 'rising' && (
+                <p style={{ fontSize: '12px', color: C.inkMute, lineHeight: 1.5, margin: '0 0 8px' }}>
+                  Stocks rising over 60 days, closest to a buy first. A dip above 0.5 is a WATCH, above 1 a BUY. Below 0 the stock is still above its 10-day average.
+                </p>
+              )}
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
                     <tr>
                       {visible.map(c => {
-                        const on = c.sort !== undefined && c.sort === sort.key;
+                        const on = isSorted(c);
                         return (
                           <th key={c.key} aria-sort={on ? (sort.desc ? 'descending' : 'ascending') : undefined} style={{ ...head, textAlign: c.left ? 'left' : 'right' }}>
                             {c.sort ? (
-                              <button type="button" onClick={() => clickSort(c.sort!)} style={{ font: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: on ? C.primary : C.inkMute }}>
+                              <button type="button" onClick={() => clickSort(c)} style={{ font: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: on ? C.primary : C.inkMute }}>
                                 {c.name}{on ? (sort.desc ? ' ↓' : ' ↑') : ''}
                               </button>
                             ) : c.name}
@@ -208,7 +231,7 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
             {open && (
               <div className="swing-planner" ref={panel}>
                 {row ? (
-                  <SwingPlanner key={`${row.symbol}-${rr}`} row={row} data={data} rewardRisk={rr} money={prefs} onClose={() => setPicked(null)} onAnalyze={onAnalyze} />
+                  <SwingPlanner key={`${row.symbol}-${rr}-${data.rule.maxStopPct}`} row={row} data={data} rewardRisk={rr} compare={compare} money={prefs} onClose={() => setPicked(null)} onAnalyze={onAnalyze} />
                 ) : (
                   <div style={{ ...card, fontSize: '13px', color: C.inkSec, lineHeight: 1.5 }}>
                     {loading ? `Loading ${picked}...` : `No usable price history for ${picked}. It needs about a year of daily prices on Yahoo Finance.`}
@@ -243,7 +266,7 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
                 </thead>
                 <tbody>
                   {STUDY.map(s => (
-                    <tr key={s.plan} style={Number(s.plan) === rr ? { background: C.primaryBg } : undefined}>
+                    <tr key={s.plan} style={!compare && Number(s.plan) === rr ? { background: C.primaryBg } : undefined}>
                       <td style={{ ...cell, textAlign: 'left' }}>{s.plan}</td>
                       <td className="tnum" style={cell}>{s.hit !== null ? `${s.hit}%` : '-'}</td>
                       <td className="tnum" style={cell}>{fmtR(s.avgR)}</td>
@@ -253,8 +276,11 @@ export function SwingView({ watchlist, onAnalyze }: { watchlist: string[]; onAna
                 </tbody>
               </table>
             </div>
+            <p style={{ fontSize: '13px', color: C.inkSec, lineHeight: 1.6, margin: '12px 0 0', maxWidth: 760 }}>
+              Widest stop: holding stops to 25% or 20% left account growth about the same, since few signals on large companies need a wider one. On the jumpiest stocks a limit is hit more often and the average trade makes less. A closer stop for every stock (2 average daily moves instead of 4) grew less in all 8 tests.
+            </p>
             <p style={{ fontSize: '12px', color: C.inkMute, lineHeight: 1.6, margin: '10px 0 0' }}>
-              List columns show growth per year (CAGR) before tax with 5 stocks at once. Past results, not a forecast. This page does not track open trades. Prices: Yahoo Finance.
+              List columns show growth per year (CAGR) before tax with 5 stocks at once. The table has no widest stop. Past results, not a forecast. This page does not track open trades. Prices: Yahoo Finance.
             </p>
           </div>
         </div>

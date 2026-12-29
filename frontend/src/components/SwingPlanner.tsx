@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { fetchSwingPlan } from '../lib/api';
 import { C } from '../lib/colors';
 import { fmtDay, fmtPrice } from '../lib/rules';
-import { fmtR, fmtUsd, planMath, ruleLevels, sizeTrade, stateTone, type Money } from '../lib/swing';
+import { fmtR, fmtUsd, planMath, ruleLevels, sizeTrade, stateTone, stopDistance, type Money } from '../lib/swing';
 import type { Direction, Odds, Sample, SwingPlanResponse, SwingResponse, SwingRow } from '../types/swing';
 import { InfoTip } from './InfoTip';
 
@@ -94,7 +94,7 @@ function OddsTable({ plan, bars, loss }: { plan: SwingPlanResponse; bars: number
     { name: 'Stop first', show: o => pct(o, 'stopPct') },
     { name: `Neither within ${bars} days`, show: o => pct(o, 'timePct'), tip: 'Neither level was reached, so the trade is sold at the next open, at a gain or a loss.' },
     { name: 'Ended in profit', show: o => pct(o, 'winPct'), tip: 'After trading costs, including trades sold at the day limit.' },
-    { name: 'Average result', show: o => (o ? `${fmtR(o.avgR)}${loss > 0 ? ` (${fmtUsd(o.avgR * loss)})` : ''}` : '-'), tip: 'R = the money you would lose at the stop. +0.20 R means the average trade made 20% of that amount, after costs. The dollar figure uses your position size.' },
+    { name: 'Average result', show: o => (o ? `${fmtR(o.avgR)}${loss > 0 ? ` (${fmtUsd(Math.round(o.avgR * loss) || 0)})` : ''}` : '-'), tip: 'R = the money you would lose at the stop. +0.20 R means the average trade made 20% of that amount, after costs. The dollar figure uses your position size.' },
     { name: 'Typical days held', show: o => (o ? o.medianBars.toFixed(0) : '-'), tip: 'Half of past trades were over by this many trading days.' },
     { name: 'Past starts counted', show: o => (o ? o.entries.toLocaleString() : '-'), tip: 'Starts overlap, so this is far fewer independent trades than it looks.' },
   ];
@@ -121,9 +121,44 @@ function OddsTable({ plan, bars, loss }: { plan: SwingPlanResponse; bars: number
   );
 }
 
-interface Props { row: SwingRow; data: SwingResponse; rewardRisk: number; money: Money; onClose: () => void; onAnalyze: (ticker: string) => void }
+// Every reward vs risk with the same entry and stop; clicking a row loads its target
+function CompareTable({ plan, rewardRisk, onPick }: { plan: SwingPlanResponse; rewardRisk: number; onPick: (target: number) => void }) {
+  const th = { ...small, fontSize: '10px', textAlign: 'right' as const, padding: '4px 0 6px' };
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <div style={{ ...small, marginBottom: 6 }}>Every reward vs risk<InfoTip tip="Same entry and stop, only the target moves. Hit = share of past starts that reached the target before the stop. Averages are per trade after costs; 1 R is the money lost at the stop." /></div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr>
+            <th style={{ ...th, textAlign: 'left' }}>Ratio</th>
+            <th style={th}>Target</th>
+            <th style={th}>Hit</th>
+            <th style={th}>{plan.symbol}</th>
+            <th style={th}>All stocks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(plan.compare ?? []).map(c => (
+            <tr key={c.rewardRisk} style={Math.abs(c.rewardRisk - rewardRisk) < 0.01 ? { background: C.primaryBg } : undefined}>
+              <td style={{ ...td, paddingLeft: 0, textAlign: 'left' }}>
+                <button type="button" aria-label={`Use reward vs risk ${c.rewardRisk}`} onClick={() => onPick(c.target)} className="tnum" style={{ ...link, fontSize: '13px', fontWeight: 600, padding: '0 6px' }}>{c.rewardRisk}</button>
+              </td>
+              <td className="tnum" style={td}>{fmtPrice(c.target)}</td>
+              <td className="tnum" style={td}>{c.own ? `${c.own.targetPct.toFixed(0)}%` : '-'}</td>
+              <td className="tnum" style={td}>{fmtR(c.own?.avgR)}</td>
+              <td className="tnum" style={td}>{fmtR(c.all?.avgR)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p style={{ fontSize: '12px', color: C.inkMute, lineHeight: 1.5, margin: '8px 0 0' }}>Pick a ratio to load its target. A further target wins less often but makes more per win, and holds your money longer.</p>
+    </div>
+  );
+}
 
-export function SwingPlanner({ row, data, rewardRisk, money, onClose, onAnalyze }: Props) {
+interface Props { row: SwingRow; data: SwingResponse; rewardRisk: number; compare: boolean; money: Money; onClose: () => void; onAnalyze: (ticker: string) => void }
+
+export function SwingPlanner({ row, data, rewardRisk, compare, money, onClose, onAnalyze }: Props) {
   const startWith = (dir: Direction) => {
     const l = ruleLevels(row.price, row.atr, dir, rewardRisk, data.rule);
     return { dir, entry: String(l.entry), stop: String(l.stop), target: String(l.target), bars: String(data.rule.maxBars) };
@@ -146,7 +181,7 @@ export function SwingPlanner({ row, data, rewardRisk, money, onClose, onAnalyze 
     const stop = new AbortController();
     setBusy(true);
     const timer = setTimeout(() => {
-      fetchSwingPlan({ symbol: row.symbol, ...levels, bars, sample: used }, stop.signal)
+      fetchSwingPlan({ symbol: row.symbol, ...levels, bars, sample: used, ...(compare ? { compare: 1 as const } : {}) }, stop.signal)
         .then(p => { setPlan(p); setError(null); setBusy(false); })
         .catch(err => {
           if (stop.signal.aborted) return;
@@ -156,12 +191,13 @@ export function SwingPlanner({ row, data, rewardRisk, money, onClose, onAnalyze 
         });
     }, 300);
     return () => { clearTimeout(timer); stop.abort(); };
-  }, [row.symbol, levels, bars, used, problem]);
+  }, [row.symbol, levels, bars, used, problem, compare]);
 
   const set = (k: 'entry' | 'stop' | 'target' | 'bars') => (v: string) => setForm(f => ({ ...f, [k]: v }));
   const size = math ? sizeTrade(money, levels.entry, math.risk) : null;
   const tone = stateTone(row.state);
   const poor = math !== null && math.rewardRisk < 1;
+  const ruleStop = stopDistance(row.price, row.atr, data.rule);
 
   return (
     <section aria-label={`Plan for ${row.symbol}`} style={{ background: C.canvas, border: `1px solid ${C.border}`, borderRadius: 14, padding: '18px 20px', boxShadow: C.s1 }}>
@@ -184,12 +220,16 @@ export function SwingPlanner({ row, data, rewardRisk, money, onClose, onAnalyze 
         <Field name="Target" value={form.target} onChange={set('target')} />
         <Field name="Days" value={form.bars} onChange={set('bars')} tip="Trading days to wait. If neither level is reached by then, sell at the next open." />
       </div>
+      <p style={{ fontSize: '12px', color: C.inkMute, lineHeight: 1.5, margin: '8px 0 0' }}>
+        {row.symbol} moves about {fmtPrice(row.atr)} a day ({((100 * row.atr) / row.price).toFixed(1)}%). The rule puts the stop {data.rule.stopAtr} of those away, {fmtPrice(ruleStop.wide)}
+        {ruleStop.limited ? `, but your widest stop holds it to ${data.rule.maxStopPct}% (${fmtPrice(ruleStop.dist)}).` : '.'}
+      </p>
       {form.dir === 'short' && <p style={{ fontSize: '12px', color: C.warn, lineHeight: 1.5, margin: '10px 0 0' }}>Shorts lost money as a portfolio in every later-years test of this rule.</p>}
       {problem && <p role="alert" style={{ fontSize: '13px', color: C.bear, margin: '10px 0 0' }}>{problem}</p>}
 
       {math && size && (
         <>
-          {poor && (
+          {poor && rewardRisk >= 1 && (
             <p role="alert" style={{ background: C.warnBg, border: `1px solid ${C.warnBorder}`, color: C.warn, borderRadius: 10, padding: '9px 12px', fontSize: '13px', lineHeight: 1.5, margin: '12px 0 0' }}>
               This trade risks more than it can make. If you change it, move the target further away rather than the stop closer.
             </p>
@@ -214,6 +254,7 @@ export function SwingPlanner({ row, data, rewardRisk, money, onClose, onAnalyze 
               <InfoTip tip="8 in 10 past 10-day moves of this stock ended inside it, adjusted for how much it moves now. When checked on later years, 77% did." />
             </p>
           )}
+          {plan.compare && <CompareTable plan={plan} rewardRisk={math.rewardRisk} onPick={t => set('target')(String(Math.round(t * 100) / 100))} />}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
             <span style={small}>Past odds of this plan</span>
             {form.dir === 'long' && <Segments<Sample> label="Which past days to count" value={sample} options={[{ id: 'signal', text: 'Buy signals' }, { id: 'any', text: 'Any day' }]} onChange={setSample} />}

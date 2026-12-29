@@ -655,10 +655,10 @@ Cloudflare Pages is automatically behind Cloudflare's WAF. For additional protec
 The project includes a Vitest test suite covering all business-critical logic. Run tests before pushing changes.
 
 ```bash
-# Run all backend tests (565 tests)
+# Run all backend tests (568 tests)
 cd backend && npm test
 
-# Run all frontend tests (119 tests)
+# Run all frontend tests (121 tests)
 cd frontend && npm test
 
 # Watch mode during development
@@ -726,11 +726,11 @@ The Rules page: `regimes` (S&P 500 and Nasdaq 100: `confirmed` row for the last 
 
 ### `GET /api/swing`
 
-The Swing Planner screener: one row per stock (about 120 large US stocks, plus `?extra=TER,ASML` for up to 60 more) with `state` (BUY / WATCH / BLOCKED / WAIT), price, ATR, 12-1 and 6 month return, trend, dip and the past record per reward vs risk (1.5, 2, 3); the SPY 200-day filter; and `missing` tickers. Signals use the last finished session. Data: Yahoo daily bars, 10 years, kept in memory and refreshed every 30 minutes; the first request after a restart takes about 5 seconds.
+The Swing Planner screener: one row per stock (about 120 large US stocks, plus `?extra=TER,ASML` for up to 60 more) with `state` (BUY / WATCH / BLOCKED / WAIT), price, ATR, 12-1 and 6 month return, trend, dip and the past record per reward vs risk (0.5 to 3), with stops held to `?maxStop=15|20|25|100` % of the price (default 100 = no limit); the SPY 200-day filter; and `missing` tickers. Signals use the last finished session. Data: Yahoo daily bars, 10 years, kept in memory and refreshed every 30 minutes; the first request after a restart takes about 5 seconds.
 
 ### `GET /api/swing/plan`
 
-Past odds of one plan: `symbol`, `dir` (long / short), `entry`, `stop`, `target`, `bars` (5-120), `sample` (`any` day or buy `signal` days). Returns how often the target or the stop came first, the winning %, the average result in R after costs and typical days held, for the stock and for the whole list, plus the likely 10-day range and 6 months of closes. 400 when a level is on the wrong side of the entry, 404 without price history.
+Past odds of one plan: `symbol`, `dir` (long / short), `entry`, `stop`, `target`, `bars` (5-120), `sample` (`any` day or buy `signal` days). Returns how often the target or the stop came first, the winning %, the average result in R after costs and typical days held, for the stock and for the whole list, plus the likely 10-day range and 6 months of closes. `compare=1` adds `compare`: the same entry and stop with the target at every reward vs risk. 400 when a level is on the wrong side of the entry, 404 without price history.
 
 ### `PUT /api/rules/tickers` (admin)
 

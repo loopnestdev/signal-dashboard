@@ -17,7 +17,7 @@ export interface SwingRow {
   records: Record<string, TrackRecord>;
 }
 
-export interface SwingRule { stopAtr: number; maxBars: number; rewardRisks: number[]; minTrades: number }
+export interface SwingRule { trendMin: number; stopAtr: number; maxStopPct: number; maxStops: number[]; maxBars: number; rewardRisks: number[]; minTrades: number }
 
 export interface SwingResponse {
   asOf: string;
@@ -42,6 +42,7 @@ export interface SwingPlanResponse {
   targetAtr: number;
   own: Odds | null;
   all: Odds | null;
+  compare: { rewardRisk: number; target: number; own: Odds | null; all: Odds | null }[] | null;
   range: { low: number; high: number } | null;
   rangeBars: number;
   chart: { date: string; close: number }[];

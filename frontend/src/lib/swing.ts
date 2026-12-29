@@ -3,9 +3,10 @@ import type { Tone } from './rules';
 import type { Direction, SwingRow, SwingRule, SwingState, TrackRecord } from '../types/swing';
 
 export interface Money { account: number; riskPct: number; maxPct: number }
-export interface SwingPrefs extends Money { rewardRisk: number; added: string[] }
+// `compare` = the All choice: every reward vs risk side by side; `maxStopPct` 100 = no limit
+export interface SwingPrefs extends Money { rewardRisk: number; compare: boolean; maxStopPct: number; added: string[] }
 
-export const DEFAULT_PREFS: SwingPrefs = { account: 10_000, riskPct: 1, maxPct: 20, rewardRisk: 2, added: [] };
+export const DEFAULT_PREFS: SwingPrefs = { account: 10_000, riskPct: 1, maxPct: 20, rewardRisk: 2, compare: false, maxStopPct: 100, added: [] };
 const PREFS_KEY = 'signal-swing-v1';
 
 const inRange = (x: unknown, lo: number, hi: number, fallback: number) => (typeof x === 'number' && x >= lo && x <= hi ? x : fallback);
@@ -17,7 +18,9 @@ export function readPrefs(raw: string | null): SwingPrefs {
     account: inRange(p.account, 1, 1e9, DEFAULT_PREFS.account),
     riskPct: inRange(p.riskPct, 0.1, 10, DEFAULT_PREFS.riskPct),
     maxPct: inRange(p.maxPct, 1, 100, DEFAULT_PREFS.maxPct),
-    rewardRisk: inRange(p.rewardRisk, 1, 10, DEFAULT_PREFS.rewardRisk),
+    rewardRisk: inRange(p.rewardRisk, 0.1, 10, DEFAULT_PREFS.rewardRisk),
+    compare: p.compare === true,
+    maxStopPct: inRange(p.maxStopPct, 5, 100, DEFAULT_PREFS.maxStopPct),
     added: Array.isArray(p.added) ? p.added.filter((x): x is string => typeof x === 'string').slice(0, 20) : [],
   };
 }
@@ -28,9 +31,16 @@ export interface Levels { dir: Direction; entry: number; stop: number; target: n
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 
-export function ruleLevels(entry: number, atr: number, dir: Direction, rewardRisk: number, rule: Pick<SwingRule, 'stopAtr'>): Levels {
+// The rule's stop: a number of average daily moves (ATR), held to the widest % of the price you accept
+export function stopDistance(entry: number, atr: number, rule: Pick<SwingRule, 'stopAtr' | 'maxStopPct'>): { dist: number; wide: number; limited: boolean } {
+  const wide = rule.stopAtr * atr;
+  const limit = rule.maxStopPct < 100 ? (entry * rule.maxStopPct) / 100 : Infinity;
+  return { dist: Math.min(wide, limit), wide, limited: wide > limit };
+}
+
+export function ruleLevels(entry: number, atr: number, dir: Direction, rewardRisk: number, rule: Pick<SwingRule, 'stopAtr' | 'maxStopPct'>): Levels {
   const sign = dir === 'long' ? 1 : -1;
-  const dist = rule.stopAtr * atr;
+  const { dist } = stopDistance(entry, atr, rule);
   return { dir, entry: cents(entry), stop: cents(entry - sign * dist), target: cents(Math.max(0.01, entry + sign * dist * rewardRisk)) };
 }
 
@@ -59,6 +69,15 @@ export function sizeTrade(m: Money, entry: number, riskPerShare: number): Size {
   const exact = Math.min(byRisk, byCost);
   const shares = Math.floor(exact + 1e-9);
   return { shares, exact, cost: shares * entry, loss: shares * riskPerShare, capped: shares < Math.floor(byRisk + 1e-9) };
+}
+
+export type Show = 'all' | 'rising' | 'watch' | 'buy';
+
+// Rising = passes the rule's 60-day trend test; with a dip, and SPY above its 200-day average, it becomes a BUY
+export function shown(r: Pick<SwingRow, 'state' | 'trend'>, show: Show, trendMin: number): boolean {
+  if (show === 'rising') return r.trend > trendMin;
+  if (show === 'watch') return r.state === 'BUY' || r.state === 'WATCH';
+  return show === 'all' || r.state === 'BUY';
 }
 
 export type SortKey = 'symbol' | 'state' | 'price' | 'mom12' | 'mom6' | 'trend' | 'dip' | 'profitFactor' | 'winPct' | 'avgR' | 'stopPct';
@@ -96,7 +115,11 @@ export function stateTone(state: SwingState): Tone {
 }
 
 export const fmtUsd = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-export const fmtR = (r: number | null | undefined) => (r == null || !Number.isFinite(r) ? '-' : `${r > 0 ? '+' : ''}${r.toFixed(2)} R`);
+export function fmtR(r: number | null | undefined): string {
+  if (r == null || !Number.isFinite(r)) return '-';
+  const x = Math.round(r * 100) / 100 || 0;
+  return `${x > 0 ? '+' : ''}${x.toFixed(2)} R`;
+}
 
 // trading-scripts backtest/reward-risk.mjs, run 2026-12-29:
 //   - Stat Swing buys, stop 4 ATR, 40-day limit, 5 stocks at once, median of 60 random orders, before tax

@@ -3,8 +3,8 @@ import { LEAPS_UNIVERSE } from '../leaps/universe.js';
 import { getFromCache, setToCache } from '../lib/cache.js';
 import { isTradingDay } from '../lib/marketCalendar.js';
 import { loadStocks, marketFilter, type Stock } from '../swing/data.js';
-import { SWING, type PlanShape } from '../swing/engine.js';
-import { likelyRange, oddsFor, parsePlan, parseSymbols, rowFor, type SwingRow } from '../swing/screen.js';
+import { SWING, type PlanShape, type Series } from '../swing/engine.js';
+import { likelyRange, oddsFor, parseMaxStop, parsePlan, parseSymbols, ratioPlans, rowFor, type Odds, type Sample, type SwingRow } from '../swing/screen.js';
 
 const router = Router();
 const SPY = 'SPY';
@@ -14,13 +14,25 @@ const CHART_BARS = 126;
 const ALL_STEP = 5;
 
 // One stock's row only changes when its bars are refetched or the market filter flips
-const rows = new WeakMap<Stock, { ok: boolean; row: SwingRow | null }>();
-function rowOf(stock: Stock, marketOk: boolean): SwingRow | null {
-  const hit = rows.get(stock);
-  if (hit && hit.ok === marketOk) return hit.row;
-  const row = rowFor(stock.series, stock.price, marketOk);
-  rows.set(stock, { ok: marketOk, row });
-  return row;
+const rows = new WeakMap<Stock, Map<string, SwingRow | null>>();
+function rowOf(stock: Stock, marketOk: boolean, maxStopPct: number): SwingRow | null {
+  const known = rows.get(stock) ?? new Map<string, SwingRow | null>();
+  rows.set(stock, known);
+  const key = `${marketOk}:${maxStopPct}`;
+  if (!known.has(key)) known.set(key, rowFor(stock.series, stock.price, marketOk, maxStopPct));
+  return known.get(key) ?? null;
+}
+
+// Every listed stock is replayed once per plan shape and day; the answer is the same for every ticker
+function allStocksOdds(stocks: Map<string, Stock>, shape: PlanShape, sample: Sample, session: string, open: Set<string>): Odds | null {
+  const key = ['swing-odds', session, shape.dir, shape.stopAtr, shape.targetAtr, shape.maxBars, sample].join(':');
+  let all = getFromCache<Odds | null>(key);
+  if (all === undefined) {
+    const list: Series[] = LEAPS_UNIVERSE.flatMap(x => stocks.get(x)?.series ?? []);
+    all = oddsFor(list, shape, sample, ALL_STEP, open);
+    setToCache(key, all, 3600);
+  }
+  return all;
 }
 
 function nextSession(date: string): string {
@@ -32,6 +44,7 @@ function nextSession(date: string): string {
 router.get('/swing', async (req, res) => {
   try {
     const extra = parseSymbols(req.query.extra, MAX_EXTRA);
+    const maxStopPct = parseMaxStop(req.query.maxStop);
     const symbols = [...new Set([...LEAPS_UNIVERSE, ...extra])];
     const stocks = await loadStocks([SPY, ...symbols]);
     const spy = stocks.get(SPY);
@@ -43,7 +56,7 @@ router.get('/swing', async (req, res) => {
       const stock = stocks.get(symbol);
       // A stock without the latest session (halted, delisted, late data) would show an old signal as today's
       const current = stock && stock.series.date[stock.series.n - 1] === market.session;
-      const row = current ? rowOf(stock, market.ok) : null;
+      const row = current ? rowOf(stock, market.ok, maxStopPct) : null;
       if (row) out.push(row); else missing.push(symbol);
     }
     res.json({
@@ -51,7 +64,7 @@ router.get('/swing', async (req, res) => {
       session: market.session,
       nextSession: nextSession(market.session),
       market: { ok: market.ok, close: market.close, sma: market.sma },
-      rule: { stopAtr: SWING.stopAtr, maxBars: SWING.maxBars, rewardRisks: SWING.rewardRisks, minTrades: SWING.minTrades },
+      rule: { trendMin: SWING.trendMin, stopAtr: SWING.stopAtr, maxStopPct, maxStops: SWING.maxStops, maxBars: SWING.maxBars, rewardRisks: SWING.rewardRisks, minTrades: SWING.minTrades },
       rows: out,
       missing,
     });
@@ -74,20 +87,17 @@ router.get('/swing/plan', async (req, res) => {
     const s = stock.series;
     const atr = s.atr[s.n - 1];
     const round = (x: number) => Math.round(x * 20) / 20;
-    const shape: PlanShape = {
+    const shapeFor = (target: number): PlanShape => ({
       dir: plan.dir,
       stopAtr: Math.max(0.05, round(Math.abs(plan.entry - plan.stop) / atr)),
-      targetAtr: Math.max(0.05, round(Math.abs(plan.target - plan.entry) / atr)),
+      targetAtr: Math.max(0.05, round(Math.abs(target - plan.entry) / atr)),
       maxBars: plan.maxBars,
+    });
+    const oddsAt = (target: number) => {
+      const shape = shapeFor(target);
+      return { own: oddsFor([s], shape, plan.sample, 1, market.open), all: allStocksOdds(stocks, shape, plan.sample, market.session, market.open) };
     };
-    // Every listed stock is replayed once per plan shape and day; the answer is the same for every ticker
-    const key = ['swing-odds', market.session, shape.dir, shape.stopAtr, shape.targetAtr, shape.maxBars, plan.sample].join(':');
-    let all = getFromCache<ReturnType<typeof oddsFor>>(key);
-    if (all === undefined) {
-      const list = LEAPS_UNIVERSE.flatMap(x => stocks.get(x)?.series ?? []);
-      all = oddsFor(list, shape, plan.sample, ALL_STEP, market.open);
-      setToCache(key, all, 3600);
-    }
+    const shape = shapeFor(plan.target);
     res.json({
       symbol: plan.symbol,
       session: s.date[s.n - 1],
@@ -97,8 +107,8 @@ router.get('/swing/plan', async (req, res) => {
       sample: plan.sample,
       stopAtr: shape.stopAtr,
       targetAtr: shape.targetAtr,
-      own: oddsFor([s], shape, plan.sample, 1, market.open),
-      all,
+      ...oddsAt(plan.target),
+      compare: req.query.compare === '1' ? ratioPlans(plan).map(x => ({ ...x, ...oddsAt(x.target) })) : null,
       range: likelyRange(s, stock.price, RANGE_BARS),
       rangeBars: RANGE_BARS,
       chart: s.date.slice(-CHART_BARS).map((date, k) => ({ date, close: s.c[Math.max(0, s.n - CHART_BARS) + k] })),

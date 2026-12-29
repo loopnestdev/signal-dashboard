@@ -27,14 +27,15 @@ export function stateOf(trend: number, dip: number, marketOk: boolean): SwingSta
 const pctChange = (now: number | undefined, then: number | undefined) => (now && then ? (now / then - 1) * 100 : null);
 
 // rowFor:
+//   - `maxStopPct` 100 = no limit, the original rule
 //   - Signals and levels come from the last finished session; `price` is the latest trade, which only moves the display
 //   - null when the stock has too little history for the rule
-export function rowFor(s: Series, price: number, marketOk: boolean): SwingRow | null {
+export function rowFor(s: Series, price: number, marketOk: boolean, maxStopPct: number = SWING.maxStopDefault): SwingRow | null {
   const i = s.n - 1;
   if (!Number.isFinite(s.trend[i]) || !Number.isFinite(s.dip[i]) || !(s.atr[i] > 0)) return null;
   const records: Record<string, TrackRecord> = {};
   for (const rr of SWING.rewardRisks) {
-    records[String(rr)] = trackRecord(pastTrades(s, { dir: 1, stopAtr: SWING.stopAtr, targetAtr: SWING.stopAtr * rr, maxBars: SWING.maxBars }));
+    records[String(rr)] = trackRecord(pastTrades(s, { dir: 1, stopAtr: SWING.stopAtr, targetAtr: SWING.stopAtr * rr, maxBars: SWING.maxBars, maxStopPct: maxStopPct < 100 ? maxStopPct : undefined }));
   }
   return {
     symbol: s.symbol,
@@ -122,6 +123,17 @@ export function parsePlan(q: Record<string, unknown>): { plan: PlanRequest | nul
   if (dir * (target - entry) <= 0) return fail(dir > 0 ? 'the target must be above the entry' : 'the target must be below the entry on a short');
   // Buy signals say nothing about shorts, so a short is always compared with any day
   return { plan: { symbol, dir, entry, stop, target, maxBars, sample: q.sample === 'signal' && dir > 0 ? 'signal' : 'any' }, error: null };
+}
+
+// ratioPlans: the same entry and stop with the target at each reward vs risk; a short cannot have a target at or below zero
+export function ratioPlans(plan: Pick<PlanRequest, 'dir' | 'entry' | 'stop'>): { rewardRisk: number; target: number }[] {
+  const risk = Math.abs(plan.entry - plan.stop);
+  return SWING.rewardRisks.map(rewardRisk => ({ rewardRisk, target: plan.entry + plan.dir * risk * rewardRisk })).filter(x => x.target > 0);
+}
+
+export function parseMaxStop(input: unknown): number {
+  const n = Number(input);
+  return (SWING.maxStops as readonly number[]).includes(n) ? n : SWING.maxStopDefault;
 }
 
 export function parseSymbols(input: unknown, max: number): string[] {

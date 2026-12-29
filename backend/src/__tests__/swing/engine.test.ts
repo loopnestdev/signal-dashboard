@@ -35,6 +35,11 @@ describe('simulate', () => {
     expect(t).toMatchObject({ why: 'target', bars: 2, exit: 2 });
     expect(t.r).toBeCloseTo((4 - cost(104)) / 2, 10);
   });
+  it('pulls a stop beyond the widest % in, and the target with it', () => {
+    const capped = { ...plan, stopAtr: 40, targetAtr: 80, maxStopPct: 2 };
+    expect(simulate(series([flat, flat, [101, 104.5, 100, 104]]), 0, capped)!.r).toBeCloseTo((4 - cost(104)) / 2, 10);
+    expect(simulate(series([flat, flat, [101, 104.5, 100, 104]]), 0, { ...plan, maxStopPct: 25 })).toEqual(simulate(series([flat, flat, [101, 104.5, 100, 104]]), 0, plan));
+  });
   it('counts a bar that touches both levels as a stop', () => {
     expect(simulate(series([flat, [100, 105, 97, 100]]), 0, plan)).toMatchObject({ why: 'stop', bars: 1 });
   });

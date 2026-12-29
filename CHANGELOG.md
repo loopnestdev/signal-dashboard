@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.19.0] - 2026-12-29
+
+### Added - Widest stop, a Rising filter and more reward vs risk choices in the Swing Planner
+
+- **Widest stop** (15%, 20%, 25% or no limit). The default is no limit, so the original rule is unchanged. The rule's stop of 4 average daily moves can be half the price on a very jumpy stock (AXTI: $17 below $33.90). The limit holds the stop closer and moves the target in with it, so reward vs risk stays the same. Past records use the same limit.
+  - Study (trading-scripts `backtest/stop-width.mjs`): a 20% or 25% limit left account growth about the same (10.3% and 10.1% a year on average, against 10.2%). A closer stop for every stock, 2 daily moves instead of 4, grew less in all 8 tests (7.6%).
+  - On the wildest stocks themselves the closer stop is hit more often and the average trade usually makes less; the page says so.
+  - The planner now says how the stop was worked out.
+- **Rising** filter: stocks that pass the rule's 60-day trend test, closest to a buy signal first, with their trend and dip.
+- **Reward vs risk** adds 0.5, 0.75 and 1, plus **All**: the table shows the profit factor at every ratio, and the planner lists each ratio's target and past result. Pick one to load its target.
+- API: `GET /api/swing?maxStop=`, `GET /api/swing/plan?compare=1`.
+
+---
+
 ## [1.18.0] - 2026-12-29
 
 ### Added - Trades page with the Swing Planner

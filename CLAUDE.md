@@ -73,7 +73,7 @@ signal-dashboard/
 |   |   |   +-- risk.ts                # riskPerTrade() mirror (Settings preview removed in 1.14.0; kept with its tests)
 |   |   |   +-- fundamentals.ts        # fmtMoney/fmtRatioPct/fmtMargin/fmtMultiple/fmtMoneyOrDash, sortLeverage() / sortFcf() / growingFcf() for the two tables
 |   |   |   +-- rules.ts               # regimeTone/tierTone/stageTone, fmtPrice/fmtSignedPct/fmtMonth/fmtDay/fmtStage, parseTickerInput for the Rules page
-|   |   |   +-- swing.ts               # ruleLevels, planMath, sizeTrade, sortRows, readPrefs (localStorage `signal-swing-v1`), STUDY results table
+|   |   |   +-- swing.ts               # ruleLevels, stopDistance, planMath, sizeTrade, sortRows, readPrefs (localStorage `signal-swing-v1`), STUDY results table
 |   |   |   +-- leaps.ts               # pctTo/fmtLevel, fmtCap, sortScreen, positionReturnPct, positionStatus, mergeNamedCurves, buyAndHoldRows, indexAction
 |   |   |   +-- performance.ts         # mergeCurves(), describeLegs(), $/% formatters (LeapsView uses the formatters)
 |   |   |   +-- stockApi.ts            # Stock-specific API client
@@ -322,7 +322,7 @@ Helper functions:
 - `GET /api/fundamentals/leverage` - serves both Fundamentals tabs: operating leverage `rows` and free cash flow `fcf` rows for eligible moat-finder tickers (from `sec_quarters`), both with live `marketCap` and TTM `fcfYield`, skipped tickers with reasons, current sync job; starts a background `'new'` sync when moat-finder has unclassified tickers (2 min cooldown). `POST /api/fundamentals/sync` `{mode: 'daily'|'full'}` (admin) - 202; 409 while a sync runs. 503 without the service role key or migration `20261021_sec_fundamentals.sql`.
 - `GET /api/leaps` - latest LEAPS screen (`leaps_market` + `leaps_screen` rows with per-book contracts and price levels), paper positions with levels from their fill, per-book cash/equity, `paused` (job in `PAUSED_JOBS`; the page then shows a notice with the data date). `GET /api/leaps/runs` - last 60 LEAPS backtests, `latest` set (one per book, same range + rules version), running `job`, `lastSession`, `defaultFrom` (10 years back). `GET /api/leaps/runs/:id` - run + trades + equity + SPY `benchmark`. `POST /api/leaps/run` `{from, to}` (admin, 202, 409 while running, from 2012). `DELETE /api/leaps/runs/:id` (admin). 503 without the service role key or migration `20261025_leaps.sql`.
 - `GET /api/rules` - Rules page: Bear Market Radar per index (`confirmed` last month-end, `provisional` current month, 24-month history, last curve inversion, Weinstein weekly `stage`), S&P 500 top-up check, DCA Zones per ticker (with its weekly `stage`), `actions`, data `notes`. Yahoo + BLS + US Treasury, 30 min cache. `PUT /api/rules/tickers` `{tickers}` (admin, 1-30 symbols) saves the list in `signal.app_settings` key `rules` (default SPY, QQQ).
-- `GET /api/swing?extra=TER,...` - Swing Planner rows for `LEAPS_UNIVERSE` plus up to 60 extra tickers, SPY filter, rule settings, `missing`. The first call after a restart takes ~5 s. `GET /api/swing/plan?symbol&dir&entry&stop&target&bars&sample` - past odds of one plan for the stock (`own`) and the whole list (`all`), 10-day range, 6 months of closes; 400 with a sentence when a level is on the wrong side.
+- `GET /api/swing?extra=TER,...&maxStop=100` - Swing Planner rows for `LEAPS_UNIVERSE` plus up to 60 extra tickers, SPY filter, rule settings, `missing`. The first call after a restart takes ~5 s. `GET /api/swing/plan?symbol&dir&entry&stop&target&bars&sample&compare` - past odds of one plan for the stock (`own`) and the whole list (`all`), 10-day range, 6 months of closes; 400 with a sentence when a level is on the wrong side.
 - `GET /api/sec/:ticker` - Dashboard Fundamentals tab from `sec_quarters`, else live SEC companyfacts (needs `SEC_USER_AGENT`); `source` stored / live / null with a `reason` (20-F filers, non-SEC tickers). 6 h cache. The Signa `/api/v1/fundamentals` call was dropped from `/api/stock/:symbol`.
 - `GET /health` - health check
 
@@ -392,7 +392,9 @@ Ports of the user's TradingView indicators in `/Users/longblack/local/developmen
 First tab of the Trades view: screener and trade planner on one page. The rule is Stat Swing from trading-scripts (`pine-scripts/swing/`, `backtest/swing-engine.mjs`); thresholds live in `SWING` (`swing/engine.ts`). When the script's rule changes, change these too.
 
 - **Signal:** 60-day log return / (60-day stdev x sqrt 60) above 1, close more than 1 stdev below its 10-day log average, SPY above its 200-day SMA (else BLOCKED). WATCH = dip above 0.5. Read from finished sessions only (`lastCompleteSession`); a stock without the latest session goes to `missing`. `price` may be today's moving price.
-- **Plan:** stop 4 ATR(14), target = stop distance x reward vs risk (1.5 / 2 / 3, default 2), sold at the next open after 40 bars. Reward vs risk is the same for every stock because both levels are multiples of ATR, so it is a setting, not a filter; plans of 1 or less are not offered.
+- **Plan:** stop 4 ATR(14), target = stop distance x reward vs risk (0.5 to 3, default 2), sold at the next open after 40 bars. Reward vs risk is the same for every stock, so it is a setting, not a filter. All (`prefs.compare`) = one profit factor column per ratio, and `compare=1` on the plan request.
+- **Widest stop (`maxStopPct` 15 / 20 / 25 / 100 = none, default none so the original rule stands):** pulls a wider stop in to that % of the price and the target by the same factor (`stopDistance` in the browser, `PlanShape.maxStopPct` in `simulate`, measured from the signal close). Not in the Pine script. Study (trading-scripts `backtest/stop-width.mjs`): 20-25% left CAGR about unchanged because only ~2% of signals are wider; on wide-stop stocks the stop is hit more often and the average trade usually makes less. Fewer ATR for every stock lost CAGR in all 8 tests.
+- **Rising filter:** `shown()` keeps rows with trend above `trendMin`, sorted by dip so the closest to a buy comes first.
 - **Track record:** that stock's past signals over 10 years, one trade at a time, without the SPY filter; needs 10 trades.
 - **Past odds:** the plan's stop and target as ATR multiples (rounded to 0.05), replayed from every past day (`any`) or from buy signals with the SPY filter open (`signal`). The all-stocks figure starts every 5th day and is cached for an hour. Shorts always use `any`.
 - **Size:** whole shares = min(account x risk % / loss per share, account x max % / price), computed in the browser.
@@ -477,8 +479,8 @@ cd frontend && npm run build
 Run the test suite to catch regressions before committing:
 
 ```bash
-cd backend && npm test          # 565 tests - one-shot
-cd frontend && npm test         # 119 tests - one-shot
+cd backend && npm test          # 568 tests - one-shot
+cd frontend && npm test         # 121 tests - one-shot
 
 cd backend && npm run test:watch   # watch mode
 cd frontend && npm run test:watch  # watch mode
@@ -533,9 +535,9 @@ cd frontend && npm run test:watch  # watch mode
 | `backend/src/__tests__/rules/report.test.ts` | `regimeReport` confirmed vs provisional month, weekly stage carried but never in `actions`, `tickerReport` stage, `topUpReport` 20% trigger, `tickerReport` top-up flag and distance to 2X, `actions` wording, `parseBls`, `parseTreasuryCsv`, `validateTickers` |
 | `backend/src/__tests__/fundamentals/snapshot.test.ts` | `secSnapshot`: TTM sums + margins, YoY growth, split-scaled market cap / P/E / P/S / FCF yield, broken quarter runs, 16-week Q4, loss (no P/E), stale flag, empty input |
 | `frontend/src/__tests__/lib/rules.test.ts` | `regimeTone`, `tierTone`, `stageTone`, `fmtStage`, price / signed % / month / day formatters, `parseTickerInput` |
-| `backend/src/__tests__/swing/engine.test.ts` | SMA / stdev / ATR like Pine, `simulate` (next-open fill, target, both-touched = stop, gap, bar limit, short + carry, unfinished vs unopenable), `pastTrades` never overlap, `trackRecord` 10-trade minimum |
-| `backend/src/__tests__/swing/screen.test.ts` | `stateOf`, `rowFor`, `oddsFor` (shares sum to 100, signal days with open filter), `quantile`, `likelyRange`, `marketFilter`, `parsePlan` errors, `parseSymbols` |
-| `frontend/src/__tests__/lib/swing.test.ts` | `ruleLevels`, `planMath`, `sizeTrade` (risk, per-stock cap, exact), `sortRows` (signals pinned, missing last), `readPrefs` fallbacks, formatters |
+| `backend/src/__tests__/swing/engine.test.ts` | SMA / stdev / ATR like Pine, `simulate` (next-open fill, widest stop, target, both-touched = stop, gap, bar limit, short + carry, unfinished vs unopenable), `pastTrades` never overlap, `trackRecord` 10-trade minimum |
+| `backend/src/__tests__/swing/screen.test.ts` | `stateOf`, `rowFor`, `oddsFor` (shares sum to 100, signal days with open filter), `quantile`, `likelyRange`, `marketFilter`, `parsePlan` errors, `ratioPlans`, `parseMaxStop`, `parseSymbols` |
+| `frontend/src/__tests__/lib/swing.test.ts` | `ruleLevels`, `stopDistance`, `planMath`, `sizeTrade` (risk, per-stock cap, exact), `shown` filters, `sortRows` (signals pinned, missing last), `readPrefs` fallbacks, formatters |
 | `backend/src/__tests__/lib/apiUsage.test.ts` | UTC day key, pending call accumulation per source |
 | `backend/src/__tests__/lib/gexParsing.test.ts` | `parseGexRawResponse`: Signa camelCase vs snake_case field fallback chains (`gammaFlipLevel`/`gamma_flip`/`gammaFlipPoint`, `callWall`/`call_wall`, `putWall`, `regimeAboveFlip`/`above_flip`/`aboveFlip`, `current_price`/`currentPrice`), per-expiry `rawLevels` preservation, cross-expiry strike aggregation, `net_gex` explicit vs sum-all-levels fallback vs null, zero-strike skip, symbol normalisation |
 
