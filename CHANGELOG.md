@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.19.1] - 2026-12-29
+
+### Fixed - Dependency security advisories
+
+- **`vite` dev-server remote code execution** ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7), critical) plus five `launch-editor` / `server.fs` advisories. Reported as exploited in the wild, but only for a dev server exposed with `--host`; this one binds to localhost. `vite` raised to `^8.4.6` in the frontend and the backend `overrides` (reached through `vitest`).
+- **`shell-quote` command injection** ([GHSA-pqg4-j6r4-53mv](https://github.com/advisories/GHSA-pqg4-j6r4-53mv), critical). Transitive via `concurrently` (root, dev only). Root `overrides` entry `^1.12.1`.
+- **`undici` 7.0.0-7.30.0** (8 advisories incl. [GHSA-2m5v-pch6-74hx](https://github.com/advisories/GHSA-2m5v-pch6-74hx) TLS validation bypass and [GHSA-4w7w-5xrc-9h26](https://github.com/advisories/GHSA-4w7w-5xrc-9h26) cache poisoning, high) - the `^7.30.0` override still allowed 7.30.0; raised to `^7.30.5` in both projects.
+- **`body-parser` DoS via trailing bytes after a compressed body** ([GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828), high). Express 4.22.3 still ships `~1.20.x`, so the backend override is now `^1.20.9`; `express` raised to `^4.22.3`.
+- **`ws` memory exhaustion** ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), high), **`es-toolkit` `template` code injection** ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877), high, via `recharts`) and **`parse5` DoS** ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84), high, via `jsdom`) - fixed by refreshing the lockfiles.
+- **`qs` `stringify` DoS** ([GHSA-6pq8-jhm2-2vcw](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw), moderate). Backend override raised to `^6.16.3`.
+- **`@vitest/mocker` code injection and path traversal** ([GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8), [GHSA-xp26-3454-mjgp](https://github.com/advisories/GHSA-xp26-3454-mjgp), moderate). `vitest` raised to `^4.1.12` in both projects (dev only).
+- `npm audit`: root 1 critical --> 0, frontend 1 critical + 3 high + 2 moderate --> 0, backend 1 critical + 2 high + 3 moderate --> 0.
+- Supply chain checked (Aug 2026 `keyv` / `cacheable` worm, May 2026 AntV, axios): none of those packages are in the tree, and no installed package has a `preinstall` hook other than `@google/genai`'s literal `echo 'preinstall: no-op'`.
+
+---
+
 ## [1.19.0] - 2026-12-29
 
 ### Added - Widest stop, a Rising filter and more reward vs risk choices in the Swing Planner
