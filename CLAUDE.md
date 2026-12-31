@@ -151,6 +151,7 @@ signal-dashboard/
 |   |   |   +-- engine.ts              # SWING thresholds, toSeries (ATR, trend, dip), isSignal, simulate (stop / target / bar limit), pastTrades, trackRecord
 |   |   |   +-- screen.ts              # stateOf, rowFor, oddsFor, likelyRange, parsePlan, parseSymbols
 |   |   |   +-- zones.ts               # DCA & Cycles rows: zoneRow, zoneDetail, mergeLists
+|   |   |   +-- marketCap.ts           # Market cap in USD: Yahoo share counts (24 h), FX rates (12 h), ADS ratios
 |   |   |   +-- data.ts                # loadStocks (10y Yahoo bars kept in memory 30 min), yahooSymbols (foreign tickers), marketFilter (SPY vs 200-day SMA)
 |   |   +-- leaps/                     # LEAPS book (docs/leaps-rules.md); everything but data/screen/runner is pure
 |   |   |   +-- rules.ts               # LEAPS_RULES_VERSION, RULES thresholds, book deltas (L1 0.75 / L2 0.50 / L3 0.30 / IS, IQ 0.85), INDEX_BOOK, isIndexBook, benchmarkOf, QUOTE_GRID, date helpers
@@ -413,6 +414,9 @@ Second tab of the Trades view. Shares `loadStocks` with the Swing Planner; needs
 - **Sort target:** `min(4X line, Smart Money Zone top)`, `distPct` = price above it. The 4X line is never below the 0.673 retracement of last month's swing, so the Smart Money Zone (0.70) is the lower one for ~95% of stocks.
 - **Cycles (`rules/cycles.ts`):** port of Cycle Map v0.1.4 with the same bands (stocks, gold, Bitcoin). Not ported: own low dates. When the Pine script changes its rule, change this too. Checked 2026-12-31 against `detect()` on 131 symbols at 5 cut-off dates, daily and weekly: identical. 10 years of bars give the same cycle age as 21 years on all 121 stocks tested.
 - **Low range:** `window` `open` = age inside the middle 70% of the stock's own past cycle lengths, `over` = past it without a new low (shown as Overdue, counted as in range), `early` = before it. Info only: the study found no buy edge.
+- **Overdue check (2026-12-31, 121 large US stocks, 2009-2026, every 4th week, count as seen live):** overdue weekly cycles returned +0.4% to +1.2% more than the average stock over 13 weeks, within noise (t below 1). A fall of 20% or more within 13 weeks came in 12% of cases against 9% for all, and 15% when the last low was already broken.
+- **Market cap (`swing/marketCap.ts`):** Yahoo `fundamentals-timeseries` share count (keyless; the v7 quote endpoint is refused) x split factor x price, converted with `<CUR>=X`. Yahoo counts ordinary shares, so an ADS that bundles several needs an `ADS_RATIO` entry (SIMO 4). Checked against SEC diluted shares: 218 of 221 within 12%.
+- **Search:** ignores the filters; an unknown ticker is loaded through `extra` and kept until the tab is left.
 - **Bar in progress:** today's bar moves the price, swing and cycle age, and can break a low, but never enters the count.
 - **Foreign tickers (`yahooSymbols`):** `.KR` / `.KQ` try `.KS` first (Yahoo's `.KQ` copies of KOSPI stocks are stale), `.TK` is `.T`; sessions are dated on the exchange's own calendar.
 
@@ -555,7 +559,8 @@ cd frontend && npm run test:watch  # watch mode
 | `backend/src/__tests__/swing/screen.test.ts` | `stateOf`, `rowFor`, `oddsFor` (shares sum to 100, signal days with open filter), `quantile`, `likelyRange`, `marketFilter`, `parsePlan` errors, `ratioPlans`, `parseMaxStop`, `parseSymbols` |
 | `backend/src/__tests__/rules/cycles.test.ts` | `countCycles` on a clean wave (unconfirmed low = candidate), `cycleNow` age / window / failed with the bar in progress, `nextLowWindow`, `weeksOf` (Friday close, holiday week) |
 | `backend/src/__tests__/swing/zones.test.ts` | `zoneRow` (lower target, session in progress, short history), `zoneDetail`, `mergeLists`, `yahooSymbols` |
-| `frontend/src/__tests__/lib/zones.test.ts` | `sortZones` (distance, cycle order, ties, missing last), `inRange`, `onList`, `cycleBadge`, `fmtLocal`, `zonePlace` |
+| `backend/src/__tests__/swing/marketCap.test.ts` | `parseShareCount` (newest entry, gaps), `capUsd` (currency, split since the count, ADS ratio, unknowns) |
+| `frontend/src/__tests__/lib/zones.test.ts` | `sortZones` (distance, cycle order, ties, missing last), `inRange`, `ofSize`, `searchTickers`, `onList`, `cycleBadge`, `fmtLocal`, `zonePlace` |
 | `frontend/src/__tests__/lib/swing.test.ts` | `ruleLevels`, `stopDistance`, `planMath`, `sizeTrade` (risk, per-stock cap, exact), `shown` filters, `sortRows` (signals pinned, missing last), `readPrefs` fallbacks, formatters |
 | `backend/src/__tests__/lib/apiUsage.test.ts` | UTC day key, pending call accumulation per source |
 | `backend/src/__tests__/lib/gexParsing.test.ts` | `parseGexRawResponse`: Signa camelCase vs snake_case field fallback chains (`gammaFlipLevel`/`gamma_flip`/`gammaFlipPoint`, `callWall`/`call_wall`, `putWall`, `regimeAboveFlip`/`above_flip`/`aboveFlip`, `current_price`/`currentPrice`), per-expiry `rawLevels` preservation, cross-expiry strike aggregation, `net_gex` explicit vs sum-all-levels fallback vs null, zero-strike skip, symbol normalisation |

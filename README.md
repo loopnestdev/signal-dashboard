@@ -737,7 +737,7 @@ Past odds of one plan: `symbol`, `dir` (long / short), `entry`, `stop`, `target`
 
 ### `GET /api/zones`
 
-The DCA & Cycles table: one row per stock on the Swing Planner list, in moat-finder, or in `?extra=TER,ASML` (up to 60), with `lists` naming where it came from. Each row has the price, DCA Zones verdict, 2X / 3X / 4X lines, Smart Money Zone, `target` (the lower of the 4X line and the top of the Smart Money Zone), `distPct` (price above it in %), and the `weekly` and `daily` cycle: age, next-low window, `window` (`early` / `open` / `over`), last low and any possible new low. `missing` lists stocks without a price or 7 finished months; `note` says when the moat-finder list was not available. The first request after a restart takes about 15 seconds.
+The DCA & Cycles table: one row per stock on the Swing Planner list, in moat-finder, or in `?extra=TER,ASML` (up to 60), with `lists` naming where it came from. Each row has the price, DCA Zones verdict, 2X / 3X / 4X lines, Smart Money Zone, `target` (the lower of the 4X line and the top of the Smart Money Zone), `distPct` (price above it in %), `marketCap` in US dollars (Yahoo share count x price, null when unknown), and the `weekly` and `daily` cycle: age, next-low window, `window` (`early` / `open` / `over`), last low and any possible new low. `missing` lists stocks without a price or 7 finished months; `note` says when the moat-finder list was not available. The first request after a restart takes about 15 seconds.
 
 ### `GET /api/zones/:symbol`
 

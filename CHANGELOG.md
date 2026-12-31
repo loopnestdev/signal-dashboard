@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.21.0] - 2026-12-31
+
+### Added - Market cap and ticker search in DCA & Cycles
+
+- **Market cap** column (US dollars, sortable) and a size filter: over $10B, $2B to $10B, under $2B. It also covers foreign listings.
+- **Find a ticker**: filters the table as you type, whatever filters are on. Enter opens the best match, or loads a stock that is on none of the lists.
+- The Overdue tooltip now says what it has meant in past data: no better or worse than other stocks on average, with somewhat more big falls.
+
+---
+
 ## [1.20.0] - 2026-12-31
 
 ### Added - DCA & Cycles tab under Trades

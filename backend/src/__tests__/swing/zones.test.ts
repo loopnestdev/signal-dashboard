@@ -8,7 +8,7 @@ const make = (n: number, f: (i: number) => number): Bar[] => Array.from({ length
   const c = f(i);
   return { date: new Date(START + i * 86_400_000).toISOString().slice(0, 10), open: c, high: c * 1.01, low: c * 0.99, close: c };
 });
-const stock = (bars: Bar[], forming: Bar | null = null): Stock => ({ series: toSeries('T', bars), price: (forming ?? bars[bars.length - 1]).close, at: 0, forming });
+const stock = (bars: Bar[], forming: Bar | null = null): Stock => ({ series: toSeries('T', bars), price: (forming ?? bars[bars.length - 1]).close, at: 0, forming, splits: [], currency: 'USD' });
 const bars = make(700, i => 100 * Math.exp(0.001 * i + 0.1 * Math.sin(i / 20)));
 const today = bars[699].date;
 

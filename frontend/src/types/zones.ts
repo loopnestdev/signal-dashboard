@@ -37,6 +37,6 @@ export interface ZoneRow {
   daily: CycleNow | null;
 }
 
-export interface ZoneListRow extends ZoneRow { lists: ListId[] }
+export interface ZoneListRow extends ZoneRow { lists: ListId[]; marketCap: number | null }
 export interface ZonesResponse { asOf: string; note: string | null; rows: ZoneListRow[]; missing: string[] }
 export interface ZoneDetailResponse { row: ZoneRow; chart: { date: string; close: number }[]; weeklyLows: { date: string; low: number }[] }

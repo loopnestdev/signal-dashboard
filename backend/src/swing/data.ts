@@ -3,11 +3,11 @@
 import { lastCompleteSession } from '../backtest/report.js';
 import { mapLimit } from '../leaps/data.js';
 import { toEtClock } from '../lib/marketCalendar.js';
-import { getDailyBarsWithSplits, type DailyBar } from '../lib/yahooClient.js';
+import { getDailyBarsWithSplits, type Split } from '../lib/yahooClient.js';
 import { SWING, toSeries, type Bar, type Series } from './engine.js';
 
 // `forming` = the session still trading, null once it has finished
-export interface Stock { series: Series; price: number; at: number; forming: Bar | null }
+export interface Stock { series: Series; price: number; at: number; forming: Bar | null; splits: Split[]; currency: string }
 
 const REFRESH_MS = 30 * 60_000;
 const RETRY_MS = 5 * 60_000;
@@ -35,10 +35,10 @@ export function yahooSymbols(symbol: string): string[] {
 
 const FOREIGN = /\.(KS|KQ|T|AX|DE|L|PA|AS|TO|HK|SW|MI|ST)$/;
 
-async function fetchBars(symbol: string): Promise<DailyBar[]> {
+async function fetchBars(symbol: string) {
   let error: unknown;
   for (const s of yahooSymbols(symbol)) {
-    try { return (await getDailyBarsWithSplits(s, '10y', FOREIGN.test(s))).bars; } catch (err) { error = err; }
+    try { return await getDailyBarsWithSplits(s, '10y', FOREIGN.test(s)); } catch (err) { error = err; }
   }
   throw error;
 }
@@ -46,12 +46,12 @@ async function fetchBars(symbol: string): Promise<DailyBar[]> {
 // Rules read finished sessions only: during market hours today's bar still moves, so it is cut off and kept as the latest price
 async function fetchStock(symbol: string): Promise<void> {
   try {
-    const bars = await fetchBars(symbol);
+    const { bars, splits, currency } = await fetchBars(symbol);
     const session = lastCompleteSession(toEtClock(new Date()));
     const done = bars.filter(b => b.date <= session);
     if (done.length < MIN_KEPT) throw new Error(`only ${done.length} daily bars`);
     known.delete(symbol);
-    known.set(symbol, { series: toSeries(symbol, done), price: bars[bars.length - 1].close, at: Date.now(), forming: bars.length > done.length ? bars[bars.length - 1] : null });
+    known.set(symbol, { series: toSeries(symbol, done), price: bars[bars.length - 1].close, at: Date.now(), forming: bars.length > done.length ? bars[bars.length - 1] : null, splits, currency });
     failedAt.delete(symbol);
     if (known.size > MAX_KEPT) known.delete(known.keys().next().value!);
   } catch (err) {

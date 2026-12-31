@@ -5,6 +5,7 @@ import { getFromCache, setToCache } from '../lib/cache.js';
 import { toEtClock } from '../lib/marketCalendar.js';
 import { isSupabaseAdminConfigured } from '../lib/supabaseRest.js';
 import { loadStocks, type Stock } from '../swing/data.js';
+import { loadRates, loadShares, marketCapOf } from '../swing/marketCap.js';
 import { SYMBOL, parseSymbols } from '../swing/screen.js';
 import { mergeLists, zoneDetail, zoneRow, type ZoneRow } from '../swing/zones.js';
 
@@ -48,14 +49,16 @@ router.get('/zones', async (req, res) => {
   try {
     const moat = await moatList();
     const lists = mergeLists({ swing: LEAPS_UNIVERSE, moat: moat.tickers.filter(t => SYMBOL.test(t.trim().toUpperCase())), mine: parseSymbols(req.query.extra, MAX_EXTRA) });
-    const stocks = await loadStocks([...lists.keys()], MIN_BARS);
+    const symbols = [...lists.keys()];
+    const [stocks] = await Promise.all([loadStocks(symbols, MIN_BARS), loadShares(symbols)]);
+    await loadRates([...stocks.values()].map(s => s.currency));
     const date = today();
-    const out: (ZoneRow & { lists: string[] })[] = [];
+    const out: (ZoneRow & { lists: string[]; marketCap: number | null })[] = [];
     const missing: string[] = [];
     for (const [symbol, on] of lists) {
       const stock = stocks.get(symbol);
       const row = stock && !isStale(stock, date) ? rowOf(symbol, stock, date) : null;
-      if (row) out.push({ ...row, lists: on }); else missing.push(symbol);
+      if (stock && row) out.push({ ...row, lists: on, marketCap: marketCapOf(symbol, stock) }); else missing.push(symbol);
       // About 3 ms a stock: let other requests in between
       await new Promise(resolve => setImmediate(resolve));
     }

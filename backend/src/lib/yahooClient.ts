@@ -21,6 +21,7 @@ interface ChartResult {
     regularMarketTime: number;
     symbol: string;
     exchangeTimezoneName?: string;
+    currency?: string;
   };
   timestamp: number[];
   events?: { splits?: Record<string, { date: number; numerator: number; denominator: number }> };
@@ -148,7 +149,7 @@ export async function getDailyBars(symbol: string, range: Range): Promise<DailyB
 
 // Bars are split-adjusted by Yahoo; the split events let SEC share counts filed before a split be scaled to match.
 // `localDates` dates sessions on the exchange's own calendar: a Monday in Sydney is still Sunday in New York.
-export async function getDailyBarsWithSplits(symbol: string, range: Span, localDates = false): Promise<{ bars: DailyBar[]; splits: Split[] }> {
+export async function getDailyBarsWithSplits(symbol: string, range: Span, localDates = false): Promise<{ bars: DailyBar[]; splits: Split[]; currency: string }> {
   const r = await fetchChartFallback(symbol, range);
   const q = r.indicators.quote[0];
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: (localDates && r.meta.exchangeTimezoneName) || 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -163,5 +164,33 @@ export async function getDailyBarsWithSplits(symbol: string, range: Span, localD
     .filter(sp => sp.numerator > 0 && sp.denominator > 0)
     .map(sp => ({ date: fmt.format(new Date(sp.date * 1000)), ratio: sp.numerator / sp.denominator }))
     .sort((a, b) => a.date.localeCompare(b.date));
-  return { bars, splits };
+  return { bars, splits, currency: r.meta.currency ?? 'USD' };
+}
+
+export interface ShareCount { count: number; date: string }
+
+// Newest entry of any share count series in a fundamentals-timeseries answer
+export function parseShareCount(payload: unknown): ShareCount | null {
+  type Entry = { asOfDate?: string; reportedValue?: { raw?: number } } | null;
+  const result = (payload as { timeseries?: { result?: Record<string, unknown>[] } } | null)?.timeseries?.result ?? [];
+  let best: ShareCount | null = null;
+  for (const series of result) {
+    for (const list of [series.quarterlyOrdinarySharesNumber, series.annualOrdinarySharesNumber] as (Entry[] | undefined)[]) {
+      for (const e of list ?? []) {
+        const count = e?.reportedValue?.raw;
+        if (e?.asOfDate && count && count > 0 && (!best || e.asOfDate > best.date)) best = { count, date: e.asOfDate };
+      }
+    }
+  }
+  return best;
+}
+
+// Keyless, unlike Yahoo's quote endpoint, which now refuses requests for market cap
+export async function getShareCount(symbol: string): Promise<ShareCount | null> {
+  const s = encodeURIComponent(symbol);
+  const now = Math.floor(Date.now() / 1000);
+  const url = `${YF_BASE}/ws/fundamentals-timeseries/v1/finance/timeseries/${s}?symbol=${s}&type=quarterlyOrdinarySharesNumber,annualOrdinarySharesNumber&period1=${now - 3 * 365 * 86_400}&period2=${now}`;
+  const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Yahoo shares [${res.status}]`);
+  return parseShareCount(await res.json());
 }
