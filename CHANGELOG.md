@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.20.0] - 2026-12-31
+
+### Added - DCA & Cycles tab under Trades
+
+- New **DCA & Cycles** tab: one table of the Swing Planner stocks, every moat-finder ticker and your own watchlist, with this month's DCA verdict, 4X line, Smart Money Zone, and where each stock is in its weekly and daily low-to-low cycle.
+- Sorted by how far the price is above the lower of the 4X line and the top of the Smart Money Zone, so stocks already below it come first. Every column sorts.
+- Weekly and daily cycle columns say whether the next low is due (**Low range**), past due (**Overdue**) or how long until the range opens. Filters show stocks in the weekly low range, the daily one, or both.
+- Picking a stock opens its levels, 2 years of prices with the zones and weekly cycle lows, and the cycle details beside the table.
+- Cycles are a port of Cycle Map v0.1.4 (trading-scripts `pine-scripts/cycles/`). A map, not a signal: in the study, buying these lows did no better than an average day.
+- Foreign moat-finder tickers are translated to Yahoo's symbols and shown in their own currency. `000660.KQ` and `402340.KQ` use the main Korean board, because Yahoo's `.KQ` answer is an old, wrong price.
+
+---
+
 ## [1.19.1] - 2026-12-29
 
 ### Fixed - Dependency security advisories

@@ -1,11 +1,13 @@
 import { C } from '../lib/colors';
 import { LeapsView } from './LeapsView';
 import { SwingView } from './SwingView';
+import { ZonesView } from './ZonesView';
 
 // One tab per trading strategy: add an entry here and render its view below
-export type TradesTab = 'swing' | 'leaps';
+export type TradesTab = 'swing' | 'zones' | 'leaps';
 const TABS: { id: TradesTab; label: string }[] = [
   { id: 'swing', label: 'Swing Planner' },
+  { id: 'zones', label: 'DCA & Cycles' },
   { id: 'leaps', label: 'LEAPS' },
 ];
 
@@ -35,6 +37,7 @@ export function TradesView({ tab, onTabChange, watchlist, canRun, onAnalyze }: P
         })}
       </div>
       {tab === 'swing' && <SwingView watchlist={watchlist} onAnalyze={onAnalyze} />}
+      {tab === 'zones' && <ZonesView watchlist={watchlist} onAnalyze={onAnalyze} />}
       {tab === 'leaps' && <LeapsView canRun={canRun} onAnalyze={onAnalyze} />}
     </div>
   );

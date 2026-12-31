@@ -20,6 +20,7 @@ interface ChartResult {
     previousClose?: number;
     regularMarketTime: number;
     symbol: string;
+    exchangeTimezoneName?: string;
   };
   timestamp: number[];
   events?: { splits?: Record<string, { date: number; numerator: number; denominator: number }> };
@@ -146,10 +147,11 @@ export async function getDailyBars(symbol: string, range: Range): Promise<DailyB
 }
 
 // Bars are split-adjusted by Yahoo; the split events let SEC share counts filed before a split be scaled to match.
-export async function getDailyBarsWithSplits(symbol: string, range: Span): Promise<{ bars: DailyBar[]; splits: Split[] }> {
+// `localDates` dates sessions on the exchange's own calendar: a Monday in Sydney is still Sunday in New York.
+export async function getDailyBarsWithSplits(symbol: string, range: Span, localDates = false): Promise<{ bars: DailyBar[]; splits: Split[] }> {
   const r = await fetchChartFallback(symbol, range);
   const q = r.indicators.quote[0];
-  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: (localDates && r.meta.exchangeTimezoneName) || 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
   const bars: DailyBar[] = [];
   r.timestamp.forEach((ts, i) => {
     const [open, high, low, close] = [q.open[i], q.high[i], q.low[i], q.close[i]];

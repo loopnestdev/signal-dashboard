@@ -3,6 +3,7 @@ import type { LeapsJob, LeapsResponse, LeapsRunDetail, LeapsRunsResponse } from 
 import type { RulesResponse } from '../types/rules';
 import type { SecResponse } from '../types/sec';
 import type { Direction, Sample, SwingPlanResponse, SwingResponse } from '../types/swing';
+import type { ZoneDetailResponse, ZonesResponse } from '../types/zones';
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -121,6 +122,18 @@ export async function fetchSwing(extra: string[], maxStopPct: number): Promise<S
   const res = await fetch(`${BASE}/api/swing?maxStop=${maxStopPct}${extra.length ? `&extra=${encodeURIComponent(extra.join(','))}` : ''}`);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
   return res.json() as Promise<SwingResponse>;
+}
+
+export async function fetchZones(extra: string): Promise<ZonesResponse> {
+  const res = await fetch(`${BASE}/api/zones${extra ? `?extra=${encodeURIComponent(extra)}` : ''}`);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
+  return res.json() as Promise<ZonesResponse>;
+}
+
+export async function fetchZoneDetail(symbol: string, signal: AbortSignal): Promise<ZoneDetailResponse> {
+  const res = await fetch(`${BASE}/api/zones/${encodeURIComponent(symbol)}`, { signal });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `API ${res.status}`);
+  return res.json() as Promise<ZoneDetailResponse>;
 }
 
 export async function fetchSwingPlan(

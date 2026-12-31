@@ -127,6 +127,8 @@ signal-dashboard/
 |   |   |   +-- TradesView.tsx         # Trades page: one tab per strategy
 |   |   |   +-- SwingView.tsx          # Swing Planner tab: screener table and study results
 |   |   |   +-- SwingPlanner.tsx       # Trade planner for the picked stock
+|   |   |   +-- ZonesView.tsx          # DCA & Cycles tab: buy zones and cycle lows per stock
+|   |   |   +-- ZonePanel.tsx          # Levels, chart and cycle details for the picked stock
 |   |   |   +-- RulesView.tsx          # Rules home page: regime, top-up, DCA lines, to-do list
 |   |   |   +-- SecFundamentalsPanel.tsx # Dashboard Fundamentals tab from SEC filings
 |   |   |   +-- SectorHeatmap.tsx      # Sectors + accordion sub-sectors
@@ -161,6 +163,7 @@ signal-dashboard/
 |   |   |   +-- market.ts              # GET /api/market-data, POST /api/refresh
 |   |   |   +-- stock.ts               # GET /api/stock/:symbol
 |   |   |   +-- swing.ts               # GET /api/swing, GET /api/swing/plan
+|   |   |   +-- zones.ts               # GET /api/zones, GET /api/zones/:symbol
 |   |   |   +-- rules.ts               # GET /api/rules, PUT /api/rules/tickers (admin)
 |   |   |   +-- sec.ts                 # GET /api/sec/:ticker
 |   |   +-- rules/                     # Bear Market Radar, DCA Zones, top-up (pure) + free data loaders
@@ -731,6 +734,14 @@ The Swing Planner screener: one row per stock (about 120 large US stocks, plus `
 ### `GET /api/swing/plan`
 
 Past odds of one plan: `symbol`, `dir` (long / short), `entry`, `stop`, `target`, `bars` (5-120), `sample` (`any` day or buy `signal` days). Returns how often the target or the stop came first, the winning %, the average result in R after costs and typical days held, for the stock and for the whole list, plus the likely 10-day range and 6 months of closes. `compare=1` adds `compare`: the same entry and stop with the target at every reward vs risk. 400 when a level is on the wrong side of the entry, 404 without price history.
+
+### `GET /api/zones`
+
+The DCA & Cycles table: one row per stock on the Swing Planner list, in moat-finder, or in `?extra=TER,ASML` (up to 60), with `lists` naming where it came from. Each row has the price, DCA Zones verdict, 2X / 3X / 4X lines, Smart Money Zone, `target` (the lower of the 4X line and the top of the Smart Money Zone), `distPct` (price above it in %), and the `weekly` and `daily` cycle: age, next-low window, `window` (`early` / `open` / `over`), last low and any possible new low. `missing` lists stocks without a price or 7 finished months; `note` says when the moat-finder list was not available. The first request after a restart takes about 15 seconds.
+
+### `GET /api/zones/:symbol`
+
+The same row for one stock, plus 2 years of closes and its weekly cycle lows. 404 without 7 finished months of prices.
 
 ### `PUT /api/rules/tickers` (admin)
 
